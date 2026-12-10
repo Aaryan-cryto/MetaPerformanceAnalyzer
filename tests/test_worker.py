@@ -123,6 +123,9 @@ def test_memory_limit_kills_job(tmp_path: Path, breast_cancer_df: pd.DataFrame) 
     assert events[-1]["type"] == "error" and events[-1]["payload"]["code"] == "insufficient_resources"
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows SIGTERM is TerminateProcess; it cannot be caught"
+)
 def test_sigterm_cancels_cooperatively(tmp_path: Path, breast_cancer_df: pd.DataFrame) -> None:
     big = pd.concat([breast_cancer_df] * 40, ignore_index=True)
     spec = _spec(

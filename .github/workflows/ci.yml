@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, ubuntu-latest]
+        os: [macos-latest, ubuntu-latest]  # macos-14 image is retired on GitHub runners
         python: ["3.11", "3.12", "3.13"]
         include:
           # Windows is not yet verified (signals/process groups differ); kept visible but non-blocking.
