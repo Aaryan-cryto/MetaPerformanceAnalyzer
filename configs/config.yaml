@@ -1,27 +1,25 @@
 project:
   name: "Meta-Learning Performance Analyzer"
-  version: "1.0.0"
+  version: "0.2.0"
 
+# Paths are relative to the repository root (the directory containing main.py).
 paths:
   data:
     raw: "data/raw/"
-    processed: "data/processed/"
     meta_data: "data/meta_data/"
   outputs:
-    models: "outputs/models/"
-    reports: "outputs/reports/"
     plots: "outputs/plots/"
 
-parameters:
-  meta_models:
-    mlp:
-      hidden_layer_sizes: [64, 32]
-      max_iter: 500
-      random_state: 42
-    rf:
-      n_estimators: 100
-      random_state: 42
+demo:
+  seed: 42
+  n_samples: 500
+  n_features: 10
+  test_size: 0.2
 
+parameters:
+  advisor:
+    learner: "rf"        # rf | linear | mlp
+    min_datasets: 5
   sensitivity_analysis:
-    rf_n_estimators: [10, 50, 100, 200]
-    rf_max_depth: [None, 5, 10, 20]
+    rf_n_estimators: [10, 50, 100]
+    cv_folds: 5
