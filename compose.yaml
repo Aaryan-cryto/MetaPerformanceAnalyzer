@@ -1,0 +1,19 @@
+# MPA_API_TOKEN=$(openssl rand -hex 24) docker compose up -d --build
+# Then open http://localhost:8765 (any user name; the token is the password).
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s # running jobs are told to stop, then given time to do so
+    ports:
+      - "127.0.0.1:${MPA_PORT:-8765}:8765" # this machine only; put an HTTPS proxy in front to publish it
+    environment:
+      MPA_API_TOKEN: ${MPA_API_TOKEN:?set MPA_API_TOKEN to a random string of at least 16 characters}
+      MPA_ALLOWED_HOSTS: ${MPA_ALLOWED_HOSTS:-["localhost","127.0.0.1"]}
+      MPA_MAX_CONCURRENT_JOBS: ${MPA_MAX_CONCURRENT_JOBS:-2}
+      MPA_JOB_MEMORY_LIMIT_MB: ${MPA_JOB_MEMORY_LIMIT_MB:-4096}
+    volumes:
+      - data:/data
+volumes:
+  data:
