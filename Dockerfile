@@ -7,7 +7,7 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.13-slim
+FROM python:3.15-slim
 ARG EXTRAS=boosting,postgres
 # libgomp1: OpenMP runtime needed by LightGBM and XGBoost
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
