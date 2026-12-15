@@ -7,7 +7,6 @@ database stores metadata, hashes and paths only.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -157,7 +156,9 @@ class Job(TimestampMixin, Base):
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     output_dir: Mapped[str | None] = mapped_column(Text)
     experiment: Mapped[Experiment] = relationship(back_populates="jobs")
-    result: Mapped[Result | None] = relationship(back_populates="job", uselist=False)
+    result: Mapped[Result | None] = relationship(
+        back_populates="job", uselist=False, cascade="all, delete-orphan"
+    )
 
 
 class JobEvent(Base):
@@ -228,8 +229,3 @@ def make_engine(url: str) -> Engine:
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False, future=True)
-
-
-def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:
-    with factory() as session:
-        yield session

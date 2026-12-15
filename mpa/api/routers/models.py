@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
+import shutil
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,7 +25,7 @@ from mpa.settings import Settings
 
 router = APIRouter(prefix="/models", tags=["models"])
 
-MODEL_EXTENSIONS = {".skops", ".pkl", ".pickle", ".joblib"}
+MODEL_EXTENSIONS = {".skops", ".zip", ".pkl", ".pickle", ".joblib"}  # .zip: PyTorch archives saved by mpa
 PICKLE_EXTENSIONS = {".pkl", ".pickle", ".joblib"}
 
 
@@ -193,6 +197,19 @@ async def upload_model(
     return _out(m)
 
 
+@router.get("/versions/{version_id}/download", summary="Download a trained or uploaded model file")
+def download_version(version_id: str, session: Annotated[Session, Depends(get_session)]) -> FileResponse:
+    v = session.get(ModelVersion, version_id)
+    if v is None or not Path(v.artifact_path).is_file():
+        raise not_found("Model version", version_id)
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", v.model.name)
+    return FileResponse(
+        v.artifact_path,
+        media_type="application/octet-stream",
+        filename=f"{stem}-v{v.version}{Path(v.artifact_path).suffix}",
+    )
+
+
 @router.get("/{model_id}", response_model=ModelOut)
 def get_model(model_id: str, session: Annotated[Session, Depends(get_session)]) -> ModelOut:
     m = session.get(Model, model_id)
@@ -202,7 +219,11 @@ def get_model(model_id: str, session: Annotated[Session, Depends(get_session)]) 
 
 
 @router.delete("/{model_id}", status_code=204)
-def delete_model(model_id: str, session: Annotated[Session, Depends(get_session)]) -> None:
+def delete_model(
+    model_id: str,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> None:
     m = session.get(Model, model_id)
     if m is None:
         raise not_found("Model", model_id)
@@ -210,3 +231,4 @@ def delete_model(model_id: str, session: Annotated[Session, Depends(get_session)
         raise conflict("Model is used by experiments; delete those experiments first.")
     session.delete(m)
     session.commit()
+    shutil.rmtree(settings.artifacts_dir / "models" / model_id, ignore_errors=True)

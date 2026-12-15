@@ -5,9 +5,9 @@ Only combinations with test evidence are marked ✅.
 | Platform | Python | Status | Evidence |
 |---|---|---|---|
 | macOS 26.7.3, Apple M4 Pro (arm64, 12 cores, 24 GB) | 3.13.7 | ✅ Verified: full test suite (158 tests, incl. MPS) and `mpa serve` smoke test | TESTING_REPORT.md, 2026-12-01 |
-| macOS arm64 (GitHub `macos-14` runner) | 3.11–3.13 | ⏳ CI configured, not yet run | `.github/workflows/ci.yml` |
-| Linux x86_64 (`ubuntu-latest`) | 3.11–3.13 | ⏳ CI configured, not yet run | — |
-| Windows | 3.13 | ❓ Unverified; CI job is non-blocking. Job cancellation uses POSIX signals and process sessions, which behave differently on Windows. | — |
+| macOS arm64 (GitHub `macos-latest` runner) | 3.11–3.13 | ✅ Test suite passes in CI | `.github/workflows/ci.yml` |
+| Linux x86_64 (`ubuntu-latest`) | 3.11–3.13 | ✅ Test suite passes in CI | `.github/workflows/ci.yml` |
+| Windows | 3.13 | Partly: the test suite passes in CI (non-blocking), but cancelling a job kills it immediately, without clean-up | `.github/workflows/ci.yml` |
 | macOS Intel | — | ❓ Untested | — |
 
 ## Acceleration
@@ -16,7 +16,6 @@ Only combinations with test evidence are marked ✅.
 |---|---|
 | CPU | ✅ All scikit-learn models (CPU-only) and PyTorch models on request. Thread count is controlled via `training.threads` (`n_jobs` / `torch.set_num_threads`). |
 | Apple GPU via PyTorch MPS | ✅ **Verified** (torch 2.15, M4 Pro). PyTorch MLPs train and run inference on MPS. After `.to(device)` the adapter checks where the parameters actually are, and the job reports `device.used` and `device.verified`. `device=auto` prefers MPS when it is available. An explicit request for a device that isn't present is rejected, never silently changed. |
-| TensorFlow Metal | Detection only (lists devices; not exercised). Not installed here. |
 | CUDA | Detection and allocation check implemented; untested (no NVIDIA hardware available). |
 
 ## Resource safety (implemented and tested)
@@ -47,4 +46,3 @@ Setup: TorchMLPClassifier `[256, 128]`, OpenML bank-marketing (45,211 rows, 16 f
 
 - GPU utilisation is reported as *unavailable* on macOS; reading it requires elevated privileges (`powermetrics`).
 - MPS training is not bit-for-bit deterministic across runs. CPU training with the same seed is (tested).
-- TensorFlow Metal: detection only.

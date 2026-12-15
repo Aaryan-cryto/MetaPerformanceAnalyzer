@@ -3,9 +3,9 @@
 The authoritative, always-current reference is the OpenAPI document served by the app. Start the server with `mpa serve`, then open:
 
 - Interactive docs: `http://127.0.0.1:8765/api/v1/docs`
-- Machine-readable schema: `/api/v1/openapi.json` (the web client will be generated from it)
+- Machine-readable schema: `/api/v1/openapi.json` (the web client's types are generated from it)
 
-This page explains the conventions and the workflow. The endpoint table below was generated from the OpenAPI schema on 2026-12-01 (39 operations).
+This page explains the conventions and the workflow. The table below lists all 41 operations.
 
 ## Conventions
 
@@ -13,12 +13,13 @@ This page explains the conventions and the workflow. The endpoint table below wa
 |---|---|
 | Base path | `/api/v1`. Breaking changes require `/api/v2`; existing contracts are not changed silently. |
 | Errors | `application/problem+json` (RFC 9457): `{type, title, status, detail, code, instance, request_id, ...}`. Validation errors add `errors[]`. |
-| Error codes | `validation_error` (422), `invalid_config` (422), `dataset_error` (422), `unsupported` (422), `untrusted_model` (422), `not_found` (404), `conflict` (409), `payload_too_large` (413), `unsupported_media_type` (415), `insufficient_resources` (507), `internal_error` (500) |
+| Error codes | `validation_error` (422), `invalid_config` (422), `dataset_error` (422), `unsupported` (422), `untrusted_model` (422), `unauthorized` (401), `forbidden_origin` (403), `not_found` (404), `conflict` (409), `payload_too_large` (413), `unsupported_media_type` (415), `insufficient_resources` (507), `internal_error` (500) |
 | Request id | Every response carries `X-Request-ID` (echoed if the client sent one). It also appears in error bodies and access logs. |
 | Pagination | List endpoints take `limit` (≤500) and `offset` and return `{items, total, limit, offset}`. |
 | Uploads | `multipart/form-data`. Size limit is `MPA_MAX_UPLOAD_BYTES`. Extension allow-lists apply. Content is checked (magic bytes / UTF-8). Files are stored under server-chosen names; the client's filename is sanitised and kept only as metadata. |
 | Values | Metric and benchmark values carry `status`/`kind` (`ok`/`measured`, `unavailable` + `reason`, `estimated`, `heuristic`). Placeholder numbers are never returned. |
-| Auth | **None in local mode.** The server binds to 127.0.0.1 and refuses other addresses unless overridden. Hosted-mode auth is Phase 6. |
+| Auth | None by default: the server binds to 127.0.0.1. If `MPA_API_TOKEN` is set (required for hosted mode and other addresses), send `Authorization: Bearer <token>`, or HTTP Basic with the token as password. Only `/system/health` is open. |
+| Origin | Unknown `Host` headers get 400. Writes with a foreign `Origin` get 403. |
 
 ## Why there are no `/training`, `/evaluation` or `/benchmark` endpoints
 
@@ -36,6 +37,7 @@ GET  /results?experiment_id=...   metrics, training history, benchmark, environm
 GET  /results/compare?ids=a,b     side by side + warnings if hardware/dataset/task differ
 GET  /results/{id}/report?format=markdown|html|json
 POST /experiments/{id}/reproduce  re-run with the recorded config (same seed, same dataset version)
+POST /experiments/{id}/resume     continue a cancelled or failed run from its last checkpoint
 ```
 
 ### Experiment body (main fields)
@@ -43,7 +45,8 @@ POST /experiments/{id}/reproduce  re-run with the recorded config (same seed, sa
 | Field | Notes |
 |---|---|
 | `kind` | `train` (catalogue models only), `evaluate` / `benchmark` (need a model version; the latest is used by default) |
-| `split` | `{test_size: 0.2, val_size: 0.0, stratify: true, shuffle: true}`. Seeded and deterministic. |
+| `split` | `{test_size: 0.2, val_size: 0.0, stratify: true, shuffle: true}`. Seeded and deterministic. `evaluate` on the model's own training dataset must use the training run's split and seed (422 otherwise). |
+| `cv_folds` | 0 (off) or 2–20; `train` only. Cross-validates on the training rows; the result is in `training.cross_validation`. Not combinable with early stopping. |
 | `training` | `{epochs, batch_size, learning_rate, optimizer, loss, early_stopping: {enabled, patience, min_delta}, checkpoint_every, threads}`. `epochs` applies only to iterative models (`capabilities.iterative`). Knobs a model lacks are rejected, never ignored. |
 | `benchmark` | `{enabled, warmup, repetitions, batch_sizes, max_seconds_per_batch_size, measure_load_time}` |
 | `metrics` | Names from `GET /metrics?task=...`; default is the task's default set. Inapplicable names are rejected. |
@@ -64,16 +67,18 @@ POST /experiments/{id}/reproduce  re-run with the recorded config (same seed, sa
 | datasets | `POST` | `/api/v1/datasets/versions/{version_id}/split-preview` | Row counts and class balance a split would produce |
 | models | `GET` | `/api/v1/models` | List models |
 | models | `POST` | `/api/v1/models` | Register a catalogue model with parameters (validated) |
-| models | `POST` | `/api/v1/models/upload` | Upload a pretrained artifact (.skops; .pkl/.joblib only with `trusted=true`, local mode only) |
+| models | `POST` | `/api/v1/models/upload` | Upload a pretrained artifact (.skops; .zip for PyTorch; .pkl/.joblib only with `trusted=true`, local mode only) |
 | models | `GET` | `/api/v1/models/catalogue` | Built-in trainable models with capabilities |
-| models | `GET` | `/api/v1/models/frameworks` | Every known framework with its real status (`available`/`planned`) |
+| models | `GET` | `/api/v1/models/frameworks` | Every known framework with its real status (`available`/`unavailable`) |
 | models | `GET` | `/api/v1/models/{model_id}` | Get model with versions and capabilities |
+| models | `GET` | `/api/v1/models/versions/{version_id}/download` | Download a trained or uploaded model file |
 | models | `DELETE` | `/api/v1/models/{model_id}` | Delete (409 if used by experiments) |
 | experiments | `GET` | `/api/v1/experiments` | List experiments |
 | experiments | `POST` | `/api/v1/experiments` | Create an experiment and queue its job |
 | experiments | `GET` | `/api/v1/experiments/{experiment_id}` | Get experiment with jobs |
 | experiments | `DELETE` | `/api/v1/experiments/{experiment_id}` | Delete (409 while a job is active) |
 | experiments | `POST` | `/api/v1/experiments/{experiment_id}/reproduce` | Re-run with exactly the recorded configuration |
+| experiments | `POST` | `/api/v1/experiments/{experiment_id}/resume` | Continue from the last checkpoint (409 if there is none, or the run succeeded) |
 | jobs | `GET` | `/api/v1/jobs` | List jobs (`status=running,queued`) |
 | jobs | `GET` | `/api/v1/jobs/{job_id}` | Job status / progress / error |
 | jobs | `POST` | `/api/v1/jobs/{job_id}/cancel` | Cancel (queued → immediate; running → SIGTERM, then SIGKILL after 10 s) |
@@ -91,7 +96,7 @@ POST /experiments/{id}/reproduce  re-run with the recorded config (same seed, sa
 | system | `GET` | `/api/v1/hardware/live` | Current CPU / memory utilisation |
 | system | `GET` | `/api/v1/metrics` | Metric registry (`task` filter) |
 | system | `GET` | `/api/v1/advisor/recommend` | Meta-learning recommendation, or `insufficient_data` |
-| system | `GET` | `/api/v1/advisor/tradeoff` | Predicted accuracy / latency / memory / training time per candidate with 90% intervals, plus a budgeted pick (`latency_budget_ms`, `memory_budget_mb`, `risk`). Uses this device's measurements; 422 `unsupported` if there are none (PROBLEM_STATEMENT.md §9–10) |
+| system | `GET` | `/api/v1/advisor/tradeoff` | Predicted accuracy / latency / memory / training time per candidate with 90% intervals, plus a budgeted pick (`latency_budget_ms`, `memory_budget_mb`, `risk`). Uses this device's measurements; 422 `unsupported` if there are fewer than five datasets (PROBLEM_STATEMENT.md §9–10) |
 
 ## Job event types (SSE `event:` names and `/events` `type`)
 

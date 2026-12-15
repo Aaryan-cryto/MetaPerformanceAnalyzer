@@ -63,6 +63,7 @@ ACTIVATIONS = ("relu", "gelu", "tanh")
 OPTIMIZERS = ("adam", "adamw", "sgd")
 _MEMBERS = {"prep.skops", "net.pt", "meta.json"}
 _PREDICT_BATCH = 4096
+_MAX_UNPACKED = 2 * 2**30  # a small zip can unpack to far more than the upload limit
 
 
 def _params(spec: ModelSpec) -> dict[str, Any]:
@@ -477,6 +478,8 @@ class TorchAdapter(ModelAdapter):
             names = set(z.namelist())
             if names != _MEMBERS:
                 raise UntrustedModelError(f"Unexpected archive contents: {sorted(names)}")
+            if sum(i.file_size for i in z.infolist()) > _MAX_UNPACKED:
+                raise UntrustedModelError("The archive unpacks to more than 2 GiB.")
             untrusted = [
                 t for t in sio.get_untrusted_types(data=z.read("prep.skops")) if not _is_trusted_type(t)
             ]

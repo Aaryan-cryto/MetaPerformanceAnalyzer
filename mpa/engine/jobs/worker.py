@@ -10,6 +10,9 @@ Exit codes: 0 success, 1 failure, 2 invalid spec, 130 cancelled, 137 memory limi
 
 from __future__ import annotations
 
+import contextlib
+import importlib
+import json
 import logging
 import os
 import signal
@@ -39,11 +42,22 @@ def main(argv: list[str] | None = None) -> int:
 
     from pydantic import ValidationError
 
+    try:
+        raw = Path(argv[0]).read_text()
+        framework = str(json.loads(raw)["model"]["framework"])
+    except (OSError, ValueError, LookupError, TypeError) as exc:
+        writer.emit("error", {"code": "invalid_spec", "message": f"{type(exc).__name__}: {exc}"})
+        return EXIT_SPEC
+    if framework in ("xgboost", "lightgbm"):
+        # Must come before scikit-learn, which JobSpec imports: see boosting_adapter.
+        with contextlib.suppress(ImportError, OSError):  # the adapter reports why it is unavailable
+            importlib.import_module(framework)
+
     from mpa.engine.jobs.spec import JobSpec
 
     try:
-        spec = JobSpec.model_validate_json(Path(argv[0]).read_text())
-    except (OSError, ValidationError) as exc:
+        spec = JobSpec.model_validate_json(raw)
+    except ValidationError as exc:
         writer.emit("error", {"code": "invalid_spec", "message": str(exc)})
         return EXIT_SPEC
 
@@ -84,11 +98,17 @@ def main(argv: list[str] | None = None) -> int:
         event_stream.flush()
         os._exit(EXIT_OOM)
 
+    def _on_sample(sample: dict[str, object]) -> None:
+        try:
+            writer.emit("resource", {"stage": "sample", **sample})
+        except OSError:  # the server is gone (killed): nobody can use this job's result
+            os._exit(EXIT_FAIL)
+
     monitor = ResourceMonitor(
         interval_s=0.05,
         memory_limit_bytes=limit,
         on_limit=_on_limit,
-        on_sample=lambda s: writer.emit("resource", {"stage": "sample", **s}),
+        on_sample=_on_sample,
         sample_every_s=1.0,
     )
     monitor.start()

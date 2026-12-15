@@ -3,7 +3,7 @@
 Status: **Approved 2026-12-01.**
 
 - Section 1 describes the original code.
-- Sections 2 onward describe the target. As of Phase 2, the engine (A) and backend (B) are implemented for scikit-learn; the web application (C), the non-sklearn adapters and hosted mode are pending (see IMPLEMENTATION_STATUS.md).
+- Sections 2 onward describe the design. The engine, backend and web application are implemented, with adapters for scikit-learn, XGBoost, LightGBM and PyTorch. The Keras, Transformers and custom adapters, and the multi-user hosted mode in §2.6 (object storage, remote agent), were not built (see IMPLEMENTATION_STATUS.md).
 - Implementation note: the job queue claims work with an atomic `UPDATE … WHERE status='queued'` on both SQLite and Postgres, rather than `SKIP LOCKED`.
 
 ---

@@ -1,5 +1,21 @@
 # TESTING_REPORT.md
 
+## Run of 2026-12-15 (hardening and release preparation)
+
+On the M4 Pro (macOS, Python 3.13.7):
+
+| Check | Result |
+|---|---|
+| `pytest -q` (SQLite, with PyTorch, XGBoost and LightGBM) | 179 passed |
+| API and hardening tests on Postgres 17 | 48 passed |
+| `npm run test:e2e` (Chromium, real server, includes axe in light and dark) | 6 passed |
+| ruff, ruff format, mypy, `tsc`, `vite build` | clean |
+| Docker image: token check, training with scikit-learn, XGBoost and LightGBM, data kept after a restart | passed |
+
+The audit problems were reproduced on a real server before and after the fixes. Two parallel uploads: 31 s freeze and one failure before; 2.4 s and no failure after.
+
+CI repeats these on Linux and macOS.
+
 ## Run of 2026-12-01 (Phase 4, web app)
 
 `pytest -q`: **161 passed**, 0 failed (101 s); ruff, ruff format and mypy are clean. New: `tests/test_api.py::test_tradeoff_advisor_endpoint`, which covers the missing-measurements 422, 9 candidates with ordered intervals, abstaining on an impossible budget, and a pick that fits. Web: `tsc` and `vite build` are clean.
@@ -78,8 +94,6 @@ All model results in tests come from real training on scikit-learn's bundled dat
 
 ## Not yet tested
 
-- Linux and Windows: CI is configured but has not run.
-- Postgres.
-- Frontend: it doesn't exist yet.
-- Load testing.
+- Load testing beyond four parallel uploads and six parallel jobs.
+- CUDA, and browsers other than Chromium.
 - Datasets larger than about 20k rows.

@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 def alembic_config(url: str) -> Config:
     cfg = Config()
     cfg.set_main_option("script_location", str(HERE))
-    cfg.set_main_option("sqlalchemy.url", url)
+    cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))  # "%" is special in ini files
     return cfg
 
 

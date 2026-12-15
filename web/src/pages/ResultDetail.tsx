@@ -13,6 +13,75 @@ interface Batch {
   throughput_rows_per_s: V;
 }
 
+/** Structured metrics get their own tables; as raw JSON they push the number columns off the page. */
+function ClassTables({ metrics }: { metrics: Record<string, unknown> }) {
+  const cm = (metrics.confusion_matrix as { value?: { labels: string[]; matrix: number[][] } | null })?.value;
+  const per = (metrics.per_class as { value?: { label: string; precision: number; recall: number; f1: number; support: number }[] | null })?.value;
+  if (!cm && !per) return null;
+  return (
+    <div className="grid grid-2">
+      {cm && (
+        <Card title="Confusion matrix (test)">
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>True ↓ / predicted →</th>
+                  {cm.labels.map((l) => (
+                    <th key={l} className="num">
+                      {l}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {cm.matrix.map((row, i) => (
+                  <tr key={cm.labels[i]}>
+                    <th scope="row">{cm.labels[i]}</th>
+                    {row.map((n, j) => (
+                      <td key={j} className={i === j ? "num best" : "num"}>
+                        {n}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {per && (
+        <Card title="Per class (test)">
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th className="num">Precision</th>
+                  <th className="num">Recall</th>
+                  <th className="num">F1</th>
+                  <th className="num">Rows</th>
+                </tr>
+              </thead>
+              <tbody>
+                {per.map((c) => (
+                  <tr key={c.label}>
+                    <th scope="row">{c.label}</th>
+                    <td className="num">{fmtNum(c.precision)}</td>
+                    <td className="num">{fmtNum(c.recall)}</td>
+                    <td className="num">{fmtNum(c.f1)}</td>
+                    <td className="num">{c.support}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 export default function ResultDetail() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -27,6 +96,8 @@ export default function ResultDetail() {
   const env = r.environment as Record<string, any>;
   const bench = r.benchmark as Record<string, any> | null;
   const history = ((r.training as Record<string, any> | null)?.history ?? []) as { epoch: number; train_loss: number; val_loss?: number | null; loss_name: string }[];
+  const scalarMetrics = Object.entries(r.metrics).filter(([, v]) => typeof (v as V).value !== "object" || (v as V).value === null);
+  const cv = (r.training as Record<string, any> | null)?.cross_validation as { folds: number; metrics: Record<string, { mean: number; std: number }> } | undefined;
   const device = env.device as { requested?: string; used?: string; verified?: boolean; fallback_from?: string; note?: string } | undefined;
 
   async function reproduce() {
@@ -84,10 +155,11 @@ export default function ResultDetail() {
                   <th>Metric</th>
                   <th>Test</th>
                   {Object.keys(r.train_metrics).length > 0 && <th>Train</th>}
+                  {cv && <th title="Mean ± standard deviation over the folds of the training rows">{cv.folds}-fold CV</th>}
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(r.metrics).map(([k, v]) => (
+                {scalarMetrics.map(([k, v]) => (
                   <tr key={k}>
                     <td>{k}</td>
                     <td>
@@ -98,6 +170,7 @@ export default function ResultDetail() {
                         {typeof r.train_metrics[k] === "number" ? fmtNum(r.train_metrics[k], 4) : <Valued v={r.train_metrics[k] as V} format={(x) => fmtNum(x, 4)} />}
                       </td>
                     )}
+                    {cv && <td>{cv.metrics[k] ? `${fmtNum(cv.metrics[k].mean, 4)} ± ${fmtNum(cv.metrics[k].std, 2)}` : "—"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -122,6 +195,7 @@ export default function ResultDetail() {
           {device?.note && <p className="small muted">{device.note}</p>}
         </Card>
       </div>
+      <ClassTables metrics={r.metrics} />
       {history.length > 0 && (
         <Card title="Training history">
           <LineChart

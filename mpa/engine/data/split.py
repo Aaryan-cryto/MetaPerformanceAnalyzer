@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, train_test_split
 
 from mpa.engine.types import ConfigError
 
@@ -62,3 +62,15 @@ def make_split(n_rows: int, cfg: SplitConfig, seed: int, y: np.ndarray | None = 
             "Split produced an empty train or test set; use more rows or a different test_size."
         )
     return SplitIndices(train=np.sort(rest), val=np.sort(val), test=np.sort(test))
+
+
+def make_folds(
+    n_rows: int, k: int, seed: int, y: np.ndarray | None = None
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Seeded (train, held-out) index pairs; stratified when ``y`` has at least ``k`` rows per class."""
+    if n_rows < 2 * k:
+        raise ConfigError(f"{k}-fold cross-validation needs at least {2 * k} training rows, got {n_rows}.")
+    stratify = y is not None and int(np.min(np.unique(y, return_counts=True)[1])) >= k
+    cls = StratifiedKFold if stratify else KFold
+    cv = cls(n_splits=k, shuffle=True, random_state=seed)
+    return list(cv.split(np.zeros(n_rows), y if stratify else None))

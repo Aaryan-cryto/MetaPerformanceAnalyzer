@@ -16,7 +16,7 @@ from mpa.engine.adapters.base import DeviceKind, ModelAdapter, ModelHandle, Mode
 from mpa.engine.adapters.registry import get_adapter
 from mpa.engine.benchmark.runner import run_benchmark
 from mpa.engine.data.loaders import detect_format, frame_fingerprint, load_table
-from mpa.engine.data.split import make_split
+from mpa.engine.data.split import make_folds, make_split
 from mpa.engine.env import build_manifest
 from mpa.engine.evaluation.metrics import EvalInputs, evaluate
 from mpa.engine.hardware.guard import check_feasibility
@@ -137,6 +137,55 @@ def _evaluate(
     return {k: v.to_dict() for k, v in evaluate(inputs, names).items()}
 
 
+def _cross_validate(
+    adapter: ModelAdapter,
+    mspec: ModelSpec,
+    device: str,
+    X: pd.DataFrame,
+    y: np.ndarray,
+    spec: JobSpec,
+    emit: Emit,
+    should_stop: Callable[[], bool],
+) -> dict[str, Any]:
+    """Refit on each fold of the *training* rows; the test split stays untouched."""
+    values: dict[str, list[float]] = {}
+    strat = y if spec.task == Task.CLASSIFICATION else None
+    folds = make_folds(len(X), spec.cv_folds, spec.seed, strat)
+    for i, (tr, te) in enumerate(folds, 1):
+        emit(
+            "progress", {"stage": "cross-validate", "fraction": (i - 1) / len(folds), "message": f"fold {i}"}
+        )
+        X_fold = X.iloc[tr].reset_index(drop=True)
+        handle = adapter.create(mspec, X_fold, seed=spec.seed)
+        handle.device = DeviceKind(device)
+        # Per-epoch events of the folds would be indistinguishable from the final model's: not forwarded.
+        run_training(
+            adapter,
+            handle,
+            X_fold,
+            y[tr],
+            None,
+            None,
+            spec.training,
+            spec.seed,
+            lambda _t, _p: None,
+            should_stop,
+        )
+        scored = _evaluate(adapter, handle, spec.task, X.iloc[te].reset_index(drop=True), y[te], spec.metrics)
+        for name, m in scored.items():
+            if m["status"] == "ok" and isinstance(m["value"], float):
+                values.setdefault(name, []).append(m["value"])
+        adapter.release(handle)
+    return {
+        "folds": len(folds),
+        "metrics": {
+            k: {"mean": float(np.mean(v)), "std": float(np.std(v, ddof=1)), "values": v}
+            for k, v in values.items()
+            if len(v) == len(folds)  # a mean over fewer folds would not be comparable
+        },
+    }
+
+
 def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda: False) -> dict[str, Any]:
     t_job = time.perf_counter()
     spec.output_dir.mkdir(parents=True, exist_ok=True)
@@ -253,6 +302,15 @@ def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda:
                 result["notes"].append(f"Train metrics computed on a seeded sample of {n} rows.")
         for name, m in result["metrics"].items():
             emit("metric", {"name": name, **m})
+
+    if spec.cv_folds and spec.kind == JobKind.TRAIN:
+        if y_tr is None or spec.task == Task.CLUSTERING:
+            raise ConfigError("Cross-validation needs a supervised task.")
+        t0 = time.perf_counter()
+        result["training"]["cross_validation"] = _cross_validate(
+            adapter, mspec, device["used"], X_tr, y_tr, spec, emit, should_stop
+        )
+        timing["cross_validate_wall_s"] = time.perf_counter() - t0
 
     if spec.benchmark.enabled:
         emit("progress", {"stage": "benchmark", "fraction": 0.0, "message": "Benchmarking inference"})

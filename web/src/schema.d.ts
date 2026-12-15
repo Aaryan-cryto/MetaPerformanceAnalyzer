@@ -73,6 +73,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/versions/{version_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a trained or uploaded model file */
+        get: operations["download_version_api_v1_models_versions__version_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{model_id}": {
         parameters: {
             query?: never;
@@ -259,6 +276,23 @@ export interface paths {
         put?: never;
         /** Re-run an experiment with exactly the recorded configuration */
         post: operations["reproduce_api_v1_experiments__experiment_id__reproduce_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/experiments/{experiment_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue an interrupted training run from its last checkpoint */
+        post: operations["resume_api_v1_experiments__experiment_id__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -778,6 +812,12 @@ export interface components {
             feature_columns?: string[] | null;
             split?: components["schemas"]["SplitConfig"];
             training?: components["schemas"]["TrainingConfig"];
+            /**
+             * Cv Folds
+             * @description Also cross-validate on the training rows (train only; 0 = off).
+             * @default 0
+             */
+            cv_folds: number;
             benchmark?: components["schemas"]["BenchmarkConfig"];
             /** Metrics */
             metrics?: string[] | null;
@@ -1321,6 +1361,37 @@ export interface operations {
             };
         };
     };
+    download_version_api_v1_models_versions__version_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_model_api_v1_models__model_id__get: {
         parameters: {
             query?: never;
@@ -1800,6 +1871,37 @@ export interface operations {
         };
     };
     reproduce_api_v1_experiments__experiment_id__reproduce_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_v1_experiments__experiment_id__resume_post: {
         parameters: {
             query?: never;
             header?: never;

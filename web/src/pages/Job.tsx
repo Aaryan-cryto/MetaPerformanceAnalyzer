@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { API, api, post, useApi, type Experiment, type Job, type JobEvent, type Page, type Result } from "../api";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { API, api, del, post, useApi, type Experiment, type Job, type JobEvent, type Page, type Result } from "../api";
 import { Card, ErrorBox, fmtBytes, fmtDate, fmtNum, KV, LineChart, Loading, PageHeader, ProgressBar, StatusBadge, Valued } from "../ui";
 
 const TERMINAL = new Set(["succeeded", "failed", "cancelled"]);
 
 export default function JobPage() {
   const { id } = useParams();
+  const nav = useNavigate();
   const [job, setJob] = useState<Job>();
   const [events, setEvents] = useState<JobEvent[]>([]);
   const [err, setErr] = useState<Error>();
@@ -17,6 +18,7 @@ export default function JobPage() {
   useEffect(() => {
     seen.current = new Set();
     setEvents([]);
+    setErr(undefined);
     setResult(undefined);
     api<Job>(`/jobs/${id}`).then(setJob, setErr);
     const es = new EventSource(`${API}/jobs/${id}/stream`);
@@ -52,17 +54,38 @@ export default function JobPage() {
     }
   }
 
+  async function resume() {
+    try {
+      const e = await post<Experiment>(`/experiments/${job!.experiment_id}/resume`);
+      nav(`/jobs/${e.jobs?.[0]?.id}`);
+    } catch (x) {
+      setErr(x as Error);
+    }
+  }
+
+  async function remove() {
+    if (!confirm("Delete this experiment with its log and result? Trained model versions are kept. This cannot be undone.")) return;
+    try {
+      await del(`/experiments/${job!.experiment_id}`);
+      nav("/");
+    } catch (x) {
+      setErr(x as Error);
+    }
+  }
+
   if (err && !job) return <ErrorBox error={err} />;
   if (!job) return <Loading />;
 
   const epochs = events.filter((e) => e.type === "epoch").map((e) => e.payload);
-  const metrics = events.filter((e) => e.type === "metric").map((e) => e.payload);
+  // Tables such as the confusion matrix are shown on the result page.
+  const metrics = events.filter((e) => e.type === "metric" && (typeof e.payload.value !== "object" || e.payload.value === null)).map((e) => e.payload);
   const samples = events.filter((e) => e.type === "resource" && e.payload.stage === "sample");
   const feasibility = events.find((e) => e.type === "resource" && e.payload.stage === "feasibility")?.payload;
   const logs = events.filter((e) => e.type === "log");
   const errors = events.filter((e) => e.type === "error");
   const lastProgress = [...events].reverse().find((e) => e.type === "progress")?.payload;
   const lossName = epochs[0]?.loss_name ?? "loss";
+  const training = exp.data?.config.training as { checkpoint_every?: number } | undefined;
   const t0 = samples.length ? Date.parse(samples[0].ts) : 0;
 
   return (
@@ -82,6 +105,16 @@ export default function JobPage() {
             {!done && (
               <button className="danger" onClick={cancel} disabled={job.cancel_requested}>
                 {job.cancel_requested ? "Cancelling…" : "Cancel job"}
+              </button>
+            )}
+            {done && job.status !== "succeeded" && !!training?.checkpoint_every && (
+              <button className="primary" onClick={resume}>
+                Resume from last checkpoint
+              </button>
+            )}
+            {done && (
+              <button className="danger" onClick={remove}>
+                Delete experiment
               </button>
             )}
             {result && (

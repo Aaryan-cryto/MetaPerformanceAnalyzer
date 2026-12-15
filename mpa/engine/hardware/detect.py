@@ -24,7 +24,7 @@ import psutil
 
 @dataclass
 class Accelerator:
-    kind: str  # "mps" | "cuda" | "metal"
+    kind: str  # "mps" | "cuda"
     framework: str
     name: str | None
     available: bool
@@ -135,21 +135,6 @@ def _torch_accelerators() -> list[Accelerator]:
     return accs
 
 
-def _tensorflow_accelerators() -> list[Accelerator]:
-    if importlib.util.find_spec("tensorflow") is None:
-        return []
-    try:
-        import tensorflow as tf
-    except Exception as exc:
-        return [Accelerator("unknown", "tensorflow", None, False, False, f"tensorflow import failed: {exc}")]
-    gpus = tf.config.list_physical_devices("GPU")
-    kind = "metal" if platform.system() == "Darwin" else "cuda"
-    return [
-        Accelerator(kind, "tensorflow", g.name, True, False, "listed by TensorFlow; not yet exercised")
-        for g in gpus
-    ]
-
-
 def detect(storage_path: Path | None = None, probe_accelerators: bool = True) -> HardwareProfile:
     vm = psutil.virtual_memory()
     disk = None
@@ -159,7 +144,7 @@ def detect(storage_path: Path | None = None, probe_accelerators: bool = True) ->
     gpu_name, gpu_cores = _mac_gpu() if platform.system() == "Darwin" else (None, None)
     accs: list[Accelerator] = []
     if probe_accelerators:
-        accs = _torch_accelerators() + _tensorflow_accelerators()
+        accs = _torch_accelerators()
     return HardwareProfile(
         os=platform.system(),
         os_version=(platform.mac_ver()[0] or platform.release())

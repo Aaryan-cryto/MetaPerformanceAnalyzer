@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
@@ -76,12 +76,14 @@ def build_spec(session: Session, job: Job, settings: Settings) -> JobSpec:
         model=model_ref,
         split=cfg.get("split", {}),
         training=cfg.get("training", {}),
+        cv_folds=cfg.get("cv_folds", 0),
         benchmark=cfg.get("benchmark", {"enabled": False}),
         metrics=cfg.get("metrics"),
         seed=exp.seed,
         device=cfg.get("device", "auto"),
         output_dir=settings.jobs_dir / job.id,
         memory_limit_mb=settings.job_memory_limit_mb,
+        resume_from=cfg.get("resume_from"),
     )
 
 
@@ -109,16 +111,42 @@ class Scheduler:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._home_lock: IO[str] | None = None
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> None:
+        self._lock_home()
         self.recover_orphans()
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="mpa-scheduler", daemon=True)
         self._thread.start()
 
+    def _lock_home(self) -> None:
+        """One server per home: a second one would mark this one's running jobs as orphaned. The OS drops
+        the lock when the process dies, however it dies."""
+        self.settings.home.mkdir(parents=True, exist_ok=True)
+        fh = (self.settings.home / "server.lock").open("a")
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            fh.close()
+            raise RuntimeError(
+                f"Another mpa server is already using {self.settings.home}. Stop it, or set MPA_HOME."
+            ) from exc
+        self._home_lock = fh
+
     def stop(self, timeout: float = 15.0) -> None:
         self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=5)  # first, so no job is launched after the snapshot below
         with self._lock:
             running = list(self._running.values())
         for rj in running:
@@ -129,8 +157,8 @@ class Scheduler:
                 rj.proc.wait(timeout=max(0.1, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
                 rj.proc.kill()
-        if self._thread:
-            self._thread.join(timeout=5)
+        if self._home_lock:
+            self._home_lock.close()
 
     def recover_orphans(self) -> int:
         with self.factory() as s:
@@ -243,9 +271,6 @@ class Scheduler:
             )
             return
         rj = _RunningJob(job_id, proc)
-        with self.factory() as s:
-            s.execute(update(Job).where(Job.id == job_id).values(pid=proc.pid))
-            s.commit()
         with self._lock:
             self._running[job_id] = rj
         threading.Thread(
@@ -254,6 +279,11 @@ class Scheduler:
         threading.Thread(
             target=self._read_stdout, args=(rj,), daemon=True, name=f"mpa-stdout-{job_id[:8]}"
         ).start()
+        with self.factory() as s:
+            s.execute(update(Job).where(Job.id == job_id).values(pid=proc.pid))
+            s.commit()
+            if s.scalar(select(Job.cancel_requested).where(Job.id == job_id)):
+                self._terminate(rj)  # cancelled between claim and registration above
 
     def _terminate(self, rj: _RunningJob) -> None:
         if rj.proc.poll() is None and rj.term_sent_at is None:
@@ -304,9 +334,12 @@ class Scheduler:
                 continue
             rj.log_lines += 1
             if rj.log_lines <= _MAX_STORED_LOG_LINES:
-                self._store_event(
-                    rj, "log", {"level": "STDERR", "logger": "worker.stderr", "message": line[:4000]}
-                )
+                try:
+                    self._store_event(
+                        rj, "log", {"level": "STDERR", "logger": "worker.stderr", "message": line[:4000]}
+                    )
+                except Exception:  # keep draining, or the worker blocks on a full pipe
+                    logger.exception("Could not store a log line for %s", rj.job_id)
 
     def _read_stdout(self, rj: _RunningJob) -> None:
         assert rj.proc.stdout is not None
@@ -314,23 +347,10 @@ class Scheduler:
             ev = parse_event(line)
             if ev is None:
                 continue
-            etype, payload = ev["type"], ev["payload"]
-            if etype == "result":
-                try:
-                    self._store_result(rj.job_id, payload)
-                    rj.got_result = True
-                except Exception as exc:
-                    logger.exception("Failed to store result for %s", rj.job_id)
-                    rj.error = {"code": "result_store_failed", "message": str(exc)}
-                self._store_event(rj, "result", {"stored": rj.got_result})
-                continue
-            if etype == "error":
-                rj.error = payload
-            if etype == "log" and rj.log_lines > _MAX_STORED_LOG_LINES:
-                continue
-            if etype == "log":
-                rj.log_lines += 1
-            self._store_event(rj, etype, payload)
+            try:
+                self._handle_event(rj, ev["type"], ev["payload"])
+            except Exception:  # one lost event must not leave the job "running" for ever
+                logger.exception("Could not store a %s event for %s", ev["type"], rj.job_id)
         code = rj.proc.wait()
         with self._lock:
             self._running.pop(rj.job_id, None)
@@ -339,6 +359,8 @@ class Scheduler:
             cancel_requested = bool(job and job.cancel_requested)
         if code == 0 and rj.got_result:
             status = "succeeded"
+        elif (rj.error or {}).get("code") == "timeout":
+            status = "failed"
         elif cancel_requested or code == 130 or (rj.error or {}).get("code") == "cancelled":
             status = "cancelled"
         else:
@@ -352,6 +374,25 @@ class Scheduler:
         if status == "cancelled" and err is None:
             err = {"code": "cancelled", "message": "Cancelled by user."}
         self._finish(rj.job_id, status, code, err if status != "succeeded" else None)
+
+    def _handle_event(self, rj: _RunningJob, etype: str, payload: dict[str, Any]) -> None:
+        if etype == "result":
+            try:
+                self._store_result(rj.job_id, payload)
+                rj.got_result = True
+            except Exception as exc:
+                logger.exception("Failed to store result for %s", rj.job_id)
+                rj.error = {"code": "result_store_failed", "message": str(exc)}
+            payload = {"stored": rj.got_result}
+        elif etype == "error":
+            # A timed-out worker reports "cancelled" when it stops; keep the real reason.
+            if (rj.error or {}).get("code") != "timeout":
+                rj.error = payload
+        elif etype == "log":
+            if rj.log_lines > _MAX_STORED_LOG_LINES:
+                return
+            rj.log_lines += 1
+        self._store_event(rj, etype, payload)
 
     def _finish(self, job_id: str, status: str, exit_code: int | None, err: dict[str, Any] | None) -> None:
         with self.factory() as s:
@@ -424,6 +465,11 @@ class Scheduler:
                         inspection={
                             "produced_by": "platform",
                             "training": r.get("training", {}).get("notes"),
+                            "trained_on": {
+                                "fingerprint": exp.dataset_version.fingerprint,
+                                "seed": exp.seed,
+                                **exp.config.get("split", {}),
+                            },
                         },
                     )
                 )

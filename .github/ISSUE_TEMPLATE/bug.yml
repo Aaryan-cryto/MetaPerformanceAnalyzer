@@ -1,0 +1,19 @@
+name: Bug report
+description: Something gives a wrong result or fails
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations: { required: true }
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Version from the Settings page, operating system, Python version. Add the job log or request id if there is one.

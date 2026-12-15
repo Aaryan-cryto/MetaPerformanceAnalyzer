@@ -9,7 +9,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,10 @@ class Settings(BaseSettings):
 
     host: str = "127.0.0.1"
     port: int = 8765
+    # Required for hosted mode and for any non-loopback bind; sent as the HTTP Basic password.
+    api_token: SecretStr | None = Field(None, min_length=16)
+    # Host headers the server answers to. Anything else is refused (blocks DNS-rebinding pages).
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "[::1]"])
 
     max_upload_bytes: int = 512 * 1024 * 1024
     max_concurrent_jobs: int = 2
@@ -43,6 +47,16 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
+
+    @field_validator("home", "meta_runs_dir")
+    @classmethod
+    def _expand_user(cls, v: Path | None) -> Path | None:
+        return v.expanduser() if v else v  # a .env file does not expand "~"
+
+    @field_validator("api_token", mode="before")
+    @classmethod
+    def _blank_token_is_unset(cls, v: object) -> object:
+        return v or None
 
     @property
     def data_dir(self) -> Path:

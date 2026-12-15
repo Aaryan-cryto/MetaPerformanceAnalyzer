@@ -1,6 +1,6 @@
 # FEATURE_ROADMAP.md — MetaPerformanceAnalyzer
 
-Status: **Approved 2026-12-01 (D1–D3).** D4 and D5 are still open. Progress is tracked in IMPLEMENTATION_STATUS.md.
+Status: **Approved 2026-12-01 (D1–D3).** D4 and D5 are still open. This is the original plan; what was built and what was dropped is in IMPLEMENTATION_STATUS.md.
 
 Each item has an ID, an acceptance criterion (AC), and dependencies. An item is done only when its AC is met *and* recorded with evidence in IMPLEMENTATION_STATUS.md. Bug IDs (B1…) refer to PROJECT_AUDIT.md §14.
 

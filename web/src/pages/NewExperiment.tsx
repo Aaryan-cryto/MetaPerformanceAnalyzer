@@ -28,6 +28,7 @@ export default function NewExperiment() {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [bench, setBench] = useState(true);
   const [early, setEarly] = useState(false);
+  const [folds, setFolds] = useState(0);
   const [err, setErr] = useState<Error>();
   const [busy, setBusy] = useState(false);
 
@@ -70,8 +71,10 @@ export default function NewExperiment() {
         batch_size: iterative ? num("batch_size") : null,
         learning_rate: iterative ? num("learning_rate") : null,
         early_stopping: { enabled: iterative && early, patience: num("patience") ?? 5, min_delta: 0 },
+        checkpoint_every: iterative ? (num("checkpoint_every") ?? 0) : 0,
         threads: num("threads"),
       } as ExperimentCreate["training"],
+      cv_folds: kind === "train" && model?.task !== "clustering" ? folds : 0,
       benchmark: {
         enabled: kind === "benchmark" || bench,
         repetitions: num("repetitions") ?? 30,
@@ -175,6 +178,18 @@ export default function NewExperiment() {
                   Seed
                   <input name="seed" type="number" min="0" defaultValue="42" required />
                 </label>
+                {kind === "train" && model.task !== "clustering" && (
+                  <label>
+                    Cross-validation
+                    <select value={folds} onChange={(e) => (setFolds(Number(e.target.value)), Number(e.target.value) && setEarly(false))}>
+                      <option value={0}>off</option>
+                      <option value={3}>3 folds</option>
+                      <option value={5}>5 folds</option>
+                      <option value={10}>10 folds</option>
+                    </select>
+                    <span className="hint">On the training rows only; the test split stays unseen.</span>
+                  </label>
+                )}
                 <label>
                   Device
                   <select name="device" defaultValue="auto">
@@ -218,9 +233,15 @@ export default function NewExperiment() {
                     Patience
                     <input name="patience" type="number" min="1" defaultValue="5" disabled={!early} />
                   </label>
+                  <label>
+                    Checkpoint every (epochs)
+                    <input name="checkpoint_every" type="number" min="0" defaultValue="0" />
+                    <span className="hint">0 = none. A cancelled or failed run can resume from its last checkpoint.</span>
+                  </label>
                 </div>
                 <label className="inline" style={{ marginTop: "0.5rem" }}>
-                  <input type="checkbox" checked={early} onChange={(e) => setEarly(e.target.checked)} /> Early stopping
+                  <input type="checkbox" checked={early} disabled={folds > 0} onChange={(e) => setEarly(e.target.checked)} /> Early stopping
+                  {folds > 0 && " (not available with cross-validation)"}
                 </label>
               </Card>
             )}

@@ -1,6 +1,39 @@
 # Changelog
 
-## [Unreleased] — 0.2.0.dev0
+## [Unreleased] — 0.2.0
+
+### Added
+- XGBoost and LightGBM adapters (`pip install ".[boosting]"`).
+- Cross-validation on the training rows (`cv_folds`), reported as mean ± standard deviation.
+- `POST /experiments/{id}/resume`: continue a cancelled or failed run from its last checkpoint.
+- `GET /models/versions/{id}/download`, and upload of PyTorch `.zip` models.
+- Access token (`MPA_API_TOKEN`) for hosted mode and non-local addresses.
+- Dockerfile, `compose.yaml`, DEPLOYMENT_GUIDE.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, issue templates.
+- Browser tests (Playwright) with accessibility checks. CI also covers Postgres, PyTorch and Docker.
+- Web app: cross-validation, checkpoint, resume, delete-experiment and model-download controls.
+
+### Changed (API behaviour)
+- `evaluate` on the dataset a model was trained on returns 422 unless it uses the training run's split and seed. Any other split scored rows the model had already seen: a decision tree reached 0.88 accuracy on random labels.
+- Requests with an unknown `Host` header get 400, and writes from a foreign `Origin` get 403 (`MPA_ALLOWED_HOSTS`, `MPA_CORS_ORIGINS`).
+- A job over its time limit is now `failed` / `timeout`; it was reported as `cancelled`.
+- `/advisor/tradeoff` returns 422 with fewer than five measured datasets.
+- A second server on the same `MPA_HOME` refuses to start.
+- Unknown `/api/...` addresses return 404 instead of the web page.
+
+### Fixed (audit of 2026-12-15)
+- Deleting an experiment that had a result failed with HTTP 500, which also made its model and dataset impossible to delete. Deleting now removes the files on disk too.
+- Two uploads at the same time froze the whole server for 30 seconds, and one of them failed.
+- Starting a second server marked the first one's running jobs as orphaned.
+- Cancelling a job in the instant it was starting had no effect.
+- A database error while storing a job event left the job "running" for ever.
+- Worker processes kept running after the server was killed.
+- The dataset preview showed 50 rows per page but moved on by 20.
+- A slow answer for a previously selected item could replace the current one on screen.
+- `MPA_HOME=~/.mpa` in a `.env` file created a folder named `~`.
+- Database URLs containing `%` could not be migrated.
+- `scripts/fetch_openml_cc18.py` needed a package that was not declared (`pip install ".[collect]"`).
+
+## Earlier work on 0.2.0
 
 ### Added
 - Web app (`web/`): dashboard, datasets, models, experiment builder, live job view, history, comparison, Advisor, hardware monitor, settings. It is served by `mpa serve --static web/dist`. CI builds it.

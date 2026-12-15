@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, del, post, useApi, type CatalogueEntry, type Framework, type Model, type Page } from "../api";
+import { API, api, del, post, useApi, type CatalogueEntry, type Framework, type Model, type Page } from "../api";
 import { Badge, Card, ErrorBox, fmtBytes, fmtDate, Loading, PageHeader } from "../ui";
 
 function Caps({ c }: { c?: CatalogueEntry["capabilities"] | null }) {
@@ -206,7 +206,7 @@ export default function Models() {
               Artifact
               <input name="file" type="file" required accept=".skops,.pkl,.joblib,.zip" />
               <span className="hint">
-                .skops is loaded safely (type allow-list). Pickle/joblib can run code when loaded, so they need the trust box
+                .skops (scikit-learn, XGBoost, LightGBM) and .zip (PyTorch, as downloaded from this app) are loaded safely. Pickle/joblib can run code when loaded, so they need the trust box
                 {info.data && !info.data.pickle_loading_permitted && " and are disabled on this server"}.
               </span>
             </label>
@@ -288,7 +288,10 @@ export default function Models() {
                       {m.versions?.length
                         ? m.versions.map((v) => (
                             <div key={v.id}>
-                              v{v.version} · {v.format} · {fmtBytes(v.size_bytes)}
+                              v{v.version} · {v.format} · {fmtBytes(v.size_bytes)} ·{" "}
+                              <a href={`${API}/models/versions/${v.id}/download`} download>
+                                download
+                              </a>
                               {v.job_id && (
                                 <>
                                   {" "}

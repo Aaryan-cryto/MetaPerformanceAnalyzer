@@ -45,7 +45,7 @@ _ENGINE_STATUS: dict[type[EngineError], int] = {
 }
 
 
-def _problem(request: Request, status: int, code: str, detail: str, **extra: Any) -> JSONResponse:
+def problem(request: Request, status: int, code: str, detail: str, **extra: Any) -> JSONResponse:
     body = {
         "type": f"https://metaperformanceanalyzer.dev/errors/{code}",
         "title": code.replace("_", " "),
@@ -62,26 +62,26 @@ def _problem(request: Request, status: int, code: str, detail: str, **extra: Any
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api(request: Request, exc: ApiError) -> JSONResponse:
-        return _problem(request, exc.status, exc.code, exc.detail, **exc.extra)
+        return problem(request, exc.status, exc.code, exc.detail, **exc.extra)
 
     @app.exception_handler(EngineError)
     async def _engine(request: Request, exc: EngineError) -> JSONResponse:
-        return _problem(request, _ENGINE_STATUS.get(type(exc), 422), exc.code, str(exc))
+        return problem(request, _ENGINE_STATUS.get(type(exc), 422), exc.code, str(exc))
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
         errors = [
             {"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()
         ]
-        return _problem(request, 422, "validation_error", "Request validation failed.", errors=errors)
+        return problem(request, 422, "validation_error", "Request validation failed.", errors=errors)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        return _problem(request, exc.status_code, "http_error", str(exc.detail))
+        return problem(request, exc.status_code, "http_error", str(exc.detail))
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("Unhandled error on %s", request.url.path)
-        return _problem(
+        return problem(
             request, 500, "internal_error", "Internal server error. See server logs with the request id."
         )

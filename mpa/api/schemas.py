@@ -107,6 +107,9 @@ class ExperimentCreate(BaseModel):
     feature_columns: list[str] | None = None
     split: SplitConfig = Field(default_factory=SplitConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
+    cv_folds: int = Field(
+        0, ge=0, le=20, description="Also cross-validate on the training rows (train only; 0 = off)."
+    )
     benchmark: BenchmarkConfig = Field(default_factory=lambda: BenchmarkConfig(enabled=False))
     metrics: list[str] | None = None
     device: DevicePref = DevicePref.AUTO

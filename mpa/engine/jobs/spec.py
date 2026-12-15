@@ -52,6 +52,9 @@ class JobSpec(BaseModel):
     model: ModelRef
     split: SplitConfig = Field(default_factory=SplitConfig)
     training: TrainingConfig = Field(default_factory=TrainingConfig)
+    cv_folds: int = Field(
+        0, ge=0, le=20, description="Cross-validate on the training rows with this many folds."
+    )
     metrics: list[str] | None = None
     benchmark: BenchmarkConfig = Field(default_factory=lambda: BenchmarkConfig(enabled=False))
     seed: int = Field(42, ge=0, le=2**32 - 1)

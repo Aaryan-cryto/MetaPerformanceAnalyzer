@@ -8,25 +8,16 @@ on:
 permissions:
   contents: read
 
-jobs:
-  web:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - run: npm ci
-      - run: npm run build
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
@@ -34,29 +25,91 @@ jobs:
       - run: ruff format --check mpa tests main.py
       - run: mypy
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[boosting]"
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e
+        working-directory: web
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report
+
   test:
     needs: lint
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]  # macos-14 image is retired on GitHub runners
+        os: [macos-latest, ubuntu-latest]
         python: ["3.11", "3.12", "3.13"]
         include:
-          # Windows is not yet verified (signals/process groups differ); kept visible but non-blocking.
+          # Jobs cannot be cancelled gently on Windows (no SIGTERM), so it is tested but not yet supported.
           - os: windows-latest
             python: "3.13"
             experimental: true
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental == true }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -e ".[dev]"
-      - run: pytest -q --cov=mpa --cov-report=term --junitxml=pytest-report.xml
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - if: runner.os == 'macOS'
+        run: brew install libomp
+      - run: pip install -e ".[dev,boosting]"
+      - run: pytest -q
+
+  full:
+    # Everything optional at once: PyTorch, Postgres, coverage.
+    needs: lint
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: mpa
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres -d mpa" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
-          name: pytest-${{ matrix.os }}-${{ matrix.python }}
-          path: pytest-report.xml
+          python-version: "3.13"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev,boosting,postgres,torch]"
+      - run: pytest -q --cov=mpa --cov-report=term
+        env:
+          MPA_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/mpa
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up -d --build --wait
+        env:
+          MPA_API_TOKEN: ci-token-not-a-secret
+      - name: The token is required, and the web app and API answer with it
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8765/)" = 401
+          curl -sf -u x:ci-token-not-a-secret localhost:8765/ | grep -q '<div id="root">'
+          curl -sf -u x:ci-token-not-a-secret localhost:8765/api/v1/models/frameworks | grep -q '"framework":"xgboost","display_name":"XGBoost","status":"available"'
+      - if: failure()
+        run: docker compose logs
+        env:
+          MPA_API_TOKEN: ci-token-not-a-secret

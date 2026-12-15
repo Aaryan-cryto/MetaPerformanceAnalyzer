@@ -14,8 +14,9 @@ import json
 import logging
 import pickle
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -58,10 +59,6 @@ _PICKLE_SUFFIXES = {".pkl", ".pickle", ".joblib"}
 
 def _is_trusted_type(name: str) -> bool:
     return name in _TRUSTED_EXACT or name.startswith(_TRUSTED_PREFIXES)
-
-
-def _entry(spec: ModelSpec) -> SkEntry | None:
-    return CATALOGUE.get(spec.estimator)
 
 
 def count_learned_parameters(est: Any) -> dict[str, Any]:
@@ -121,6 +118,8 @@ def count_learned_parameters(est: Any) -> dict[str, Any]:
 class SklearnAdapter(ModelAdapter):
     framework = "sklearn"
     display_name = "scikit-learn"
+    entries: ClassVar[Mapping[str, SkEntry]] = CATALOGUE
+    trusted_types: ClassVar[frozenset[str]] = frozenset()  # allow-listed in addition to the module-level list
 
     @classmethod
     def availability(cls) -> tuple[bool, str | None]:
@@ -161,17 +160,17 @@ class SklearnAdapter(ModelAdapter):
     def catalogue(self) -> list[CatalogueEntry]:
         return [
             CatalogueEntry(e.key, e.key, e.task, e.description, dict(e.default_params), self._caps(e))
-            for e in CATALOGUE.values()
+            for e in self.entries.values()
         ]
 
     def capabilities(self, spec: ModelSpec) -> Capabilities:
-        return self._caps(_entry(spec))
+        return self._caps(self.entries.get(spec.estimator))
 
     # ------------------------------------------------------------------ construction
     def _make_estimator(self, spec: ModelSpec, seed: int | None = None) -> BaseEstimator:
-        e = _entry(spec)
+        e = self.entries.get(spec.estimator)
         if e is None:
-            raise UnsupportedError(f"Unknown scikit-learn estimator '{spec.estimator}'.")
+            raise UnsupportedError(f"Unknown {self.display_name} estimator '{spec.estimator}'.")
         if spec.task != e.task:
             raise ConfigError(f"{e.key} is a {e.task.value} model, not {spec.task.value}.")
         params = {**e.default_params, **spec.params}
@@ -188,9 +187,8 @@ class SklearnAdapter(ModelAdapter):
         try:
             est.set_params(**params)
             # Validate value types/ranges now (sklearn otherwise only checks them inside fit()).
-            validate = getattr(est, "_validate_params", None)
-            if callable(validate):
-                validate()
+            if hasattr(est, "_parameter_constraints"):  # scikit-learn's own estimators declare them
+                est._validate_params()
         except (ValueError, TypeError) as exc:
             raise ConfigError(f"Invalid parameters for {e.key}: {exc}") from exc
         return est
@@ -202,7 +200,7 @@ class SklearnAdapter(ModelAdapter):
         self, spec: ModelSpec, learning_rate: float | None, optimizer: str | None, loss: str | None
     ) -> dict[str, Any]:
         """Map generic training knobs onto estimator parameters; reject knobs the model lacks."""
-        e = _entry(spec)
+        e = self.entries.get(spec.estimator)
         valid = e.cls()().get_params() if e else {}
         out: dict[str, Any] = {}
         if learning_rate is not None:
@@ -233,7 +231,7 @@ class SklearnAdapter(ModelAdapter):
     def fit(self, handle: ModelHandle, X: pd.DataFrame, y: np.ndarray | None, ctx: FitContext) -> FitReport:
         pipe: Pipeline = handle.obj
         est = pipe.named_steps["model"]
-        e = _entry(handle.spec)
+        e = self.entries.get(handle.spec.estimator)
         if e is None:
             raise UnsupportedError("Uploaded models cannot be retrained; use evaluate/benchmark.")
         if ctx.threads is not None and "n_jobs" in est.get_params():
@@ -488,7 +486,7 @@ class SklearnAdapter(ModelAdapter):
             types = sio.get_untrusted_types(file=path)
         except Exception as exc:
             raise UntrustedModelError(f"Could not read skops archive: {exc}") from exc
-        untrusted = [t for t in types if not _is_trusted_type(t)]
+        untrusted = [t for t in types if not _is_trusted_type(t) and t not in self.trusted_types]
         return {"format": "skops", "requires_trust": bool(untrusted), "untrusted_types": untrusted}
 
     def load(self, path: Path, spec: ModelSpec, trust: bool = False) -> ModelHandle:

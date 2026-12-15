@@ -1,7 +1,4 @@
-"""Dataset loaders (CSV, JSON/JSONL, Parquet, Excel) with validation and fingerprinting.
-
-Loaders are registered by format name so new formats can be added without touching callers.
-"""
+"""Dataset loaders (CSV, JSON/JSONL, Parquet, Excel) with validation and fingerprinting."""
 
 from __future__ import annotations
 
@@ -75,12 +72,6 @@ LOADERS: dict[str, Loader] = {
     "parquet": _read_parquet,
     "excel": _read_excel,
 }
-
-
-def register_loader(fmt: str, loader: Loader, extensions: list[str]) -> None:
-    LOADERS[fmt] = loader
-    for ext in extensions:
-        _EXT_TO_FORMAT[ext.lower()] = fmt
 
 
 def supported_extensions() -> list[str]:

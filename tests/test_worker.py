@@ -103,7 +103,7 @@ def test_invalid_spec_exit_code(tmp_path: Path) -> None:
         ({"model": {"estimator": "LinearRegression"}}, "invalid_config"),
         ({"model": {"params": {"C": -5}}}, "invalid_config"),
         ({"dataset": {"fingerprint": "deadbeef"}}, "dataset_error"),
-        ({"model": {"framework": "xgboost"}}, "unsupported"),
+        ({"model": {"framework": "tensorflow"}}, "unsupported"),
         ({"device": "mps"}, "invalid_config"),
     ],
 )

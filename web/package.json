@@ -1,13 +1,14 @@
 {
   "name": "mpa-web",
   "private": true,
-  "version": "0.2.0-dev",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "gen:api": "openapi-typescript http://127.0.0.1:8765/api/v1/openapi.json -o src/schema.d.ts"
+    "gen:api": "openapi-typescript http://127.0.0.1:8765/api/v1/openapi.json -o src/schema.d.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -15,6 +16,9 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

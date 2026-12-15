@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
 import numpy as np
@@ -60,7 +60,6 @@ class Metric:
     description: str
     scalar: bool = True
     default: bool = True
-    aliases: tuple[str, ...] = field(default_factory=tuple)
 
 
 REGISTRY: dict[str, Metric] = {}

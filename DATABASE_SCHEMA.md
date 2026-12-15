@@ -2,7 +2,7 @@
 
 - **ORM:** SQLAlchemy 2 (`mpa/api/db.py`).
 - **Migrations:** Alembic (`mpa/migrations/versions/`). They are applied automatically by `mpa serve`, or manually with `mpa db upgrade`.
-- **Engines:** SQLite (local default, WAL mode, foreign keys ON) is verified by tests. Postgres is the planned hosted engine, but migrations against it are **not yet tested** (Phase 6).
+- **Engines:** SQLite (local default, WAL mode, foreign keys ON) and Postgres (`pip install ".[postgres]"`) are both covered by the API tests in CI.
 
 Large objects are **never** stored in the database. Dataset files, model artifacts, checkpoints and job outputs live under `MPA_HOME` (`datasets/`, `artifacts/`, `jobs/`). The database stores their paths, SHA-256 hashes and sizes.
 

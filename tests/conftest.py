@@ -3,6 +3,7 @@ no test result is mocked unless the test says so explicitly."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pandas as pd
 import pytest
 from sklearn.datasets import load_breast_cancer, load_diabetes, load_iris, load_wine
 
+from mpa.migrations import downgrade, upgrade
 from mpa.settings import Settings
 
 
@@ -58,7 +60,12 @@ def mixed_df() -> pd.DataFrame:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
+    url = os.environ.get("MPA_TEST_DATABASE_URL")  # CI also runs the API tests on Postgres
+    if url:
+        upgrade(url)  # so that downgrade has something to drop on the first test
+        downgrade(url, "base")
     return Settings(
+        database_url=url,
         home=tmp_path / "mpa_home",
         max_concurrent_jobs=2,
         job_memory_limit_mb=4096,
@@ -73,5 +80,12 @@ def client(settings: Settings) -> Iterator[object]:
     from mpa.api.app import create_app
 
     app = create_app(settings)
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://127.0.0.1:8765") as c:
         yield c
+
+
+@pytest.fixture
+def ds(client: object, breast_cancer_df: pd.DataFrame) -> dict[str, object]:
+    from test_api import upload_dataset
+
+    return upload_dataset(client, "breast-cancer", breast_cancer_df)  # type: ignore[arg-type]

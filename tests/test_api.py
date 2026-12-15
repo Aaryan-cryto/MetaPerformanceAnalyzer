@@ -77,11 +77,6 @@ def result_for(c: TestClient, experiment_id: str) -> dict[str, Any]:
     return items[0]
 
 
-@pytest.fixture
-def ds(client: TestClient, breast_cancer_df: pd.DataFrame) -> dict[str, Any]:
-    return upload_dataset(client, "breast-cancer", breast_cancer_df)
-
-
 # ----------------------------------------------------------------------------- system
 def test_health_info_openapi(client: TestClient) -> None:
     h = client.get("/api/v1/system/health")
@@ -150,7 +145,7 @@ def test_upload_size_limit_and_path_traversal(tmp_path: Path, breast_cancer_df: 
     from mpa.api.app import create_app
 
     s = Settings(home=tmp_path / "h", max_upload_bytes=1024)
-    with TestClient(create_app(s, start_scheduler=False)) as c:
+    with TestClient(create_app(s, start_scheduler=False), base_url="http://127.0.0.1") as c:
         r = c.post(
             "/api/v1/datasets", data={"name": "big"}, files={"file": ("big.csv", _csv(breast_cancer_df))}
         )
@@ -196,7 +191,7 @@ def test_model_registration_validation(client: TestClient) -> None:
     wrong = client.post("/api/v1/models", json={"name": "w", "estimator": "Ridge", "task": "classification"})
     assert wrong.status_code == 422
     fw = client.get("/api/v1/models/frameworks").json()
-    assert {f["framework"]: f["status"] for f in fw}["xgboost"] == "planned"
+    assert {f["framework"]: f["status"] for f in fw}["sklearn"] == "available"
     cat = client.get("/api/v1/models/catalogue", params={"task": "clustering"}).json()
     assert {c["key"] for c in cat} >= {"KMeans", "MiniBatchKMeans"}
 
@@ -226,10 +221,11 @@ def test_model_upload_safety(client: TestClient, iris_df: pd.DataFrame) -> None:
 def test_pickle_uploads_disabled_in_hosted_mode(tmp_path: Path, iris_df: pd.DataFrame) -> None:
     from mpa.api.app import create_app
 
-    s = Settings(home=tmp_path / "h", mode="hosted")  # type: ignore[arg-type]
-    with TestClient(create_app(s, start_scheduler=False)) as c:
+    s = Settings(home=tmp_path / "h", mode="hosted", api_token="t" * 16)  # type: ignore[arg-type]
+    with TestClient(create_app(s, start_scheduler=False), base_url="http://127.0.0.1") as c:
         r = c.post(
             "/api/v1/models/upload",
+            headers={"Authorization": "Bearer " + "t" * 16},
             data={"name": "p", "task": "classification", "trusted": "true"},
             files={"file": ("m.pkl", pickle.dumps({"x": 1}))},
         )

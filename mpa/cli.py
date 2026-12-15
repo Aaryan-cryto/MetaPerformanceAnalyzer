@@ -20,17 +20,19 @@ def _serve(args: argparse.Namespace) -> int:
     if (
         settings.mode == Mode.LOCAL
         and host not in ("127.0.0.1", "localhost", "::1")
+        and not settings.api_token
         and not args.i_understand
     ):
         print(
-            "Refusing to bind local mode to a non-loopback address. Local mode has no authentication; "
-            "pass --i-understand-this-exposes-my-machine to override.",
+            "Refusing to bind to a non-loopback address without authentication. Set MPA_API_TOKEN "
+            "(recommended), or pass --i-understand-this-exposes-my-machine to run without it.",
             file=sys.stderr,
         )
         return 2
     configure_logging()
     app = create_app(settings, static_dir=Path(args.static) if args.static else None)
-    uvicorn.run(app, host=host, port=args.port or settings.port, log_config=None)
+    # The app logs its own requests (as JSON, with request ids).
+    uvicorn.run(app, host=host, port=args.port or settings.port, log_config=None, access_log=False)
     return 0
 
 

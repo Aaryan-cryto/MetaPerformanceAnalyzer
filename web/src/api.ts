@@ -1,6 +1,6 @@
 // Thin client over /api/v1. Request/response models come from the generated OpenAPI types
 // (`npm run gen:api`); endpoints that return free-form JSON get small local interfaces below.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -147,16 +147,21 @@ export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(false);
+  const latest = useRef(0);
   const reload = useCallback(() => {
+    const request = ++latest.current; // answers to older requests are dropped, whatever order they arrive in
     if (path === null) return;
     setLoading(true);
     api<T>(path)
-      .then((d) => {
-        setData(d);
-        setError(undefined);
-      })
-      .catch(setError)
-      .finally(() => setLoading(false));
+      .then(
+        (d) => {
+          if (request !== latest.current) return;
+          setData(d);
+          setError(undefined);
+        },
+        (e) => request === latest.current && setError(e),
+      )
+      .finally(() => request === latest.current && setLoading(false));
   }, [path]);
   useEffect(reload, [reload]);
   return { data, error, loading, reload };

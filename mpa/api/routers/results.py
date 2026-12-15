@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from mpa.api.db import DatasetVersion, Experiment, Result
 from mpa.api.deps import get_session
@@ -90,7 +90,12 @@ def list_results(
 def summaries(
     session: Annotated[Session, Depends(get_session)], limit: int = Query(100, ge=1, le=1000)
 ) -> list[dict[str, Any]]:
-    rows = session.scalars(select(Result).order_by(Result.created_at.desc()).limit(limit)).all()
+    exp = joinedload(Result.experiment)
+    stmt = select(Result).options(
+        exp.joinedload(Experiment.model),
+        exp.joinedload(Experiment.dataset_version).joinedload(DatasetVersion.dataset),
+    )
+    rows = session.scalars(stmt.order_by(Result.created_at.desc()).limit(limit)).all()
     return [summarize(r) for r in rows]
 
 

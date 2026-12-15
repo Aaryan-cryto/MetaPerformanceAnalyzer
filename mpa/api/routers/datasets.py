@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import shutil
 from typing import Annotated, Any
 
 import numpy as np
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from mpa.api.db import Dataset, DatasetVersion, Experiment
+from mpa.api.db import Dataset, DatasetVersion, Experiment, new_id
 from mpa.api.deps import get_session, get_settings_dep
 from mpa.api.errors import conflict, not_found
 from mpa.api.schemas import DatasetOut, DatasetVersionDetail, Page
@@ -52,6 +54,8 @@ def _detail(v: DatasetVersion) -> DatasetVersionDetail:
 async def _store_version(
     session: Session, settings: Settings, ds: Dataset, file: UploadFile, target: str | None
 ) -> DatasetVersion:
+    """Nothing may be written to the session before the last ``await``: an open SQLite write transaction
+    would block every other writer (and, through them, the event loop) for the whole upload."""
     stored = await receive_upload(
         file, set(supported_extensions()), settings.max_upload_bytes, settings.home / "quarantine"
     )
@@ -72,8 +76,12 @@ async def _store_version(
             target_column=target,
             **info,
         )
-        session.add(dv)
+        session.add_all([ds, dv])
         session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        dest.unlink(missing_ok=True)
+        raise conflict(f"A dataset named '{ds.name}' already exists; upload a new version instead.") from exc
     except BaseException:
         session.rollback()
         discard(stored)
@@ -113,14 +121,8 @@ async def create_dataset(
 ) -> DatasetOut:
     if session.scalar(select(Dataset.id).where(Dataset.name == name)):
         raise conflict(f"A dataset named '{name}' already exists; upload a new version instead.")
-    ds = Dataset(name=name, description=description)
-    session.add(ds)
-    session.flush()
-    try:
-        await _store_version(session, settings, ds, file, target_column or None)
-    except BaseException:
-        session.rollback()
-        raise
+    ds = Dataset(id=new_id(), name=name, description=description)
+    await _store_version(session, settings, ds, file, target_column or None)
     session.refresh(ds)
     return DatasetOut.model_validate(ds)
 
@@ -203,17 +205,17 @@ def split_preview(
 
 
 @router.delete("/{dataset_id}", status_code=204)
-def delete_dataset(dataset_id: str, session: Annotated[Session, Depends(get_session)]) -> None:
+def delete_dataset(
+    dataset_id: str,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> None:
     ds = session.get(Dataset, dataset_id)
     if ds is None:
         raise not_found("Dataset", dataset_id)
     ids = [v.id for v in ds.versions]
     if ids and session.scalar(select(Experiment.id).where(Experiment.dataset_version_id.in_(ids)).limit(1)):
         raise conflict("Dataset is used by experiments; delete those experiments first.")
-    paths = [v.path for v in ds.versions]
     session.delete(ds)
     session.commit()
-    from pathlib import Path
-
-    for p in paths:
-        Path(p).unlink(missing_ok=True)
+    shutil.rmtree(settings.data_dir / dataset_id, ignore_errors=True)

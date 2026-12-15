@@ -45,14 +45,11 @@ def _xy(df: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:
     return df.drop(columns=["target"]), df["target"].to_numpy()
 
 
-def test_registry_reports_planned_frameworks_honestly() -> None:
+def test_registry_reports_framework_status_honestly() -> None:
     fw = {f["framework"]: f for f in list_frameworks()}
     assert fw["sklearn"]["status"] == "available"
     assert fw["pytorch"]["status"] in ("available", "unavailable")  # depends on torch being installed
-    for name in ("xgboost", "lightgbm", "tensorflow", "transformers"):
-        assert fw[name]["status"] == "planned"
-    with pytest.raises(UnsupportedError, match="planned"):
-        get_adapter("xgboost")
+    assert set(fw) == {"sklearn", "xgboost", "lightgbm", "pytorch"}  # nothing advertised that does not exist
     with pytest.raises(UnsupportedError, match="Unknown"):
         get_adapter("nope")
 

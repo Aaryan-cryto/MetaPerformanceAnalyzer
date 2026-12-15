@@ -51,7 +51,7 @@ export default function DatasetDetail() {
   }, [ds.data, vid]);
   const ver = useApi<DatasetVersionDetail>(vid ? `/datasets/versions/${vid}` : null);
   const [offset, setOffset] = useState(0);
-  const preview = useApi<Preview>(vid ? `/datasets/versions/${vid}/preview?limit=${PAGE}&offset=${offset}` : null);
+  const preview = useApi<Preview>(vid ? `/datasets/versions/${vid}/preview?rows=${PAGE}&offset=${offset}` : null);
   const [split, setSplit] = useState<SplitPreview>();
   const [splitErr, setSplitErr] = useState<Error>();
   const [actionErr, setActionErr] = useState<Error>();

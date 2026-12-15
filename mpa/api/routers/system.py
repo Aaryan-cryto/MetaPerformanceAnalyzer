@@ -192,10 +192,14 @@ def advisor_recommend(
     return asdict(adv.recommend(history, dv.meta_features))
 
 
+MIN_TRADEOFF_DATASETS = 5  # one per inner calibration fold
+
+
 @lru_cache(maxsize=2)
-def _fitted_tradeoff(path: str, mtime: float) -> tuple[pd.DataFrame, TradeoffModel, dict[str, int]]:
+def _fitted_tradeoff(path: str, mtime: float) -> tuple[pd.DataFrame, TradeoffModel | None, dict[str, int]]:
     df, counts = load_runs(path)  # mtime is only in the cache key, so new measurements refit
-    return df, TradeoffModel().fit(df), counts
+    enough = df["dataset_id"].nunique() >= MIN_TRADEOFF_DATASETS
+    return df, TradeoffModel().fit(df) if enough else None, counts
 
 
 def _band(pred: float, lo: float, hi: float, scale: float = 1.0) -> dict[str, Any]:
@@ -240,6 +244,13 @@ def advisor_tradeoff(
             f"valid for the device they were measured on; run `python scripts/collect_meta.py --out {runs_dir}`.",
         )
     df, tm, counts = _fitted_tradeoff(str(path), path.stat().st_mtime)
+    if tm is None:
+        raise ApiError(
+            422,
+            "unsupported",
+            f"Only {df['dataset_id'].nunique()} measured datasets so far; predictions need at least "
+            f"{MIN_TRADEOFF_DATASETS}. Let scripts/collect_meta.py run longer.",
+        )
     lam = calibrate_margin(df, tm.oof, tm.q, risk)
     p = tm.predict(
         pd.DataFrame(
