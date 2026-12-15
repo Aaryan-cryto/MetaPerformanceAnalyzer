@@ -84,4 +84,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Measurements from other machines are esp
 
 ## Licence
 
-Not yet chosen by the project owner. Until a LICENSE file is added, all rights are reserved.
+Copyright 2026 Aaryan Mehta. Released under the [Apache License 2.0](LICENSE).

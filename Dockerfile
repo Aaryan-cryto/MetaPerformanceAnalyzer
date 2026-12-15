@@ -12,7 +12,7 @@ ARG EXTRAS=boosting,postgres
 # libgomp1: OpenMP runtime needed by LightGBM and XGBoost
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY mpa/ mpa/
 RUN pip install --no-cache-dir ".[${EXTRAS}]" && rm -rf mpa build
 COPY --from=web /web/dist web/

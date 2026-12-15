@@ -113,8 +113,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     monitor.start()
     try:
-        result = run_job(spec, writer.emit, should_stop=lambda: cancel["requested"])
-        result["resources"] = monitor.stop()
+        try:
+            result = run_job(spec, writer.emit, should_stop=lambda: cancel["requested"])
+        finally:
+            resources = monitor.stop()  # before the final event, so no sample can follow it
+        result["resources"] = resources
         writer.emit("result", result)
         writer.emit("status", {"state": "succeeded"})
         return EXIT_OK
@@ -138,7 +141,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         return EXIT_FAIL
     finally:
-        monitor.stop()
         event_stream.flush()
 
 

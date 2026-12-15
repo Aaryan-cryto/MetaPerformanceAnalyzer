@@ -9,7 +9,7 @@ PROJECT_AUDIT.md, ARCHITECTURE.md and FEATURE_ROADMAP.md were written. Bugs B1�
 
 ## Phase 1 — Architecture and planning: **Completed** (2026-12-01)
 
-The owner approved D1 (evaluation platform + Advisor), D2 (FastAPI / SQLAlchemy / SQLite→Postgres / React+TS / subprocess workers) and D3 (`src/` → installable `mpa` package). D4 (licence) and D5 (hosting) remain open.
+The owner approved D1 (evaluation platform + Advisor), D2 (FastAPI / SQLAlchemy / SQLite→Postgres / React+TS / subprocess workers) and D3 (`src/` → installable `mpa` package). D4 (licence) was decided on 2026-12-15: Apache-2.0. D5 (hosting) remains open.
 
 ## Phase 2 — Core functionality: **Completed**
 
@@ -107,9 +107,9 @@ F1 (XGBoost) and F2 (LightGBM) are completed: `test_boosting_frameworks_end_to_e
 
 Dockerfile, `compose.yaml`, access token, health check and DEPLOYMENT_GUIDE.md. A public hosted instance (D5) needs the owner's account and budget.
 
-## Phase 7 — Open source: **Completed except the licence**
+## Phase 7 — Open source: **Completed**
 
-README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and pull request templates, Dependabot, CI. All runtime dependencies use permissive licences (MIT, BSD, Apache-2.0, PSF); the optional Postgres driver is LGPL-3.0. **The LICENSE file (D4) needs the owner's choice.**
+README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, issue and pull request templates, Dependabot, CI. All runtime dependencies use permissive licences (MIT, BSD, Apache-2.0, PSF); the optional Postgres driver is LGPL-3.0. Licence: Apache-2.0, chosen by the owner on 2026-12-15 (D4).
 
 ## Not planned
 

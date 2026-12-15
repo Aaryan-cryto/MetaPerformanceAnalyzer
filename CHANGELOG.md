@@ -3,6 +3,7 @@
 ## [Unreleased] — 0.2.0
 
 ### Added
+- Apache-2.0 licence.
 - XGBoost and LightGBM adapters (`pip install ".[boosting]"`).
 - Cross-validation on the training rows (`cv_folds`), reported as mean ± standard deviation.
 - `POST /experiments/{id}/resume`: continue a cancelled or failed run from its last checkpoint.
@@ -27,6 +28,7 @@
 - Cancelling a job in the instant it was starting had no effect.
 - A database error while storing a job event left the job "running" for ever.
 - Worker processes kept running after the server was killed.
+- A memory sample could arrive after a job's final event.
 - The dataset preview showed 50 rows per page but moved on by 20.
 - A slow answer for a previously selected item could replace the current one on screen.
 - `MPA_HOME=~/.mpa` in a `.env` file created a folder named `~`.

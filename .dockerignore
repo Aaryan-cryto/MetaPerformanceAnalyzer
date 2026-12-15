@@ -3,6 +3,7 @@
 !web
 !pyproject.toml
 !README.md
+!LICENSE
 **/__pycache__
 web/node_modules
 web/dist

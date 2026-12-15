@@ -1,6 +1,6 @@
 # FEATURE_ROADMAP.md — MetaPerformanceAnalyzer
 
-Status: **Approved 2026-12-01 (D1–D3).** D4 and D5 are still open. This is the original plan; what was built and what was dropped is in IMPLEMENTATION_STATUS.md.
+Status: **Approved 2026-12-01 (D1–D3).** D4 was decided on 2026-12-15; D5 is still open. This is the original plan; what was built and what was dropped is in IMPLEMENTATION_STATUS.md.
 
 Each item has an ID, an acceptance criterion (AC), and dependencies. An item is done only when its AC is met *and* recorded with evidence in IMPLEMENTATION_STATUS.md. Bug IDs (B1…) refer to PROJECT_AUDIT.md §14.
 
@@ -15,7 +15,7 @@ Each item has an ID, an acceptance criterion (AC), and dependencies. An item is 
 | D1 | Product scope: a general evaluation platform with meta-learning as the "Advisor" module, rather than a pure meta-learning tool | **Approved** |
 | D2 | Stack: FastAPI + SQLAlchemy/Alembic + SQLite/Postgres; React + TypeScript + Vite web; subprocess workers | **Approved** |
 | D3 | Package rename `src/` → `mpa/` (installable, `pyproject.toml`) | **Approved**; done |
-| D4 | Open-source licence | MIT or Apache-2.0 (Apache adds a patent grant). **No LICENSE file until you choose.** |
+| D4 | Open-source licence | **Apache-2.0** (2026-12-15) |
 | D5 | Hosting provider and domain | Defer to Phase 6. Requires your accounts and incurs cost. |
 
 ---

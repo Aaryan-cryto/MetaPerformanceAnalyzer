@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,7 +9,7 @@ description = "Model-agnostic ML training, evaluation and benchmarking platform 
 readme = "README.md"
 keywords = ["machine-learning", "benchmarking", "evaluation", "meta-learning", "automl", "conformal-prediction"]
 requires-python = ">=3.11"
-# License intentionally not declared until the project owner chooses one (FEATURE_ROADMAP D4).
+license = "Apache-2.0"
 dependencies = [
   "numpy>=1.26,<3",
   "pandas>=2.1,<4",

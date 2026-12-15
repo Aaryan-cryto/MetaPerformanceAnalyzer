@@ -2,6 +2,8 @@
 
 Thanks for helping. Small, focused pull requests are the easiest to review.
 
+By contributing you agree that your work is released under the project's [Apache License 2.0](LICENSE).
+
 ## Set up
 
 ```bash
