@@ -2,7 +2,7 @@
 
 * The real stdout is reserved for the NDJSON event stream; file descriptor 1 is redirected to stderr
   so any stray ``print`` from a library cannot corrupt the protocol.
-* SIGTERM/SIGINT request cooperative cancellation (checked between batches/epochs/repetitions).
+* SIGTERM/SIGINT (Windows: Ctrl+Break) request cooperative cancellation (checked between batches/epochs/repetitions).
 * A resource monitor enforces the job memory limit and streams resource samples.
 
 Exit codes: 0 success, 1 failure, 2 invalid spec, 130 cancelled, 137 memory limit exceeded.
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     from pydantic import ValidationError
 
     try:
-        raw = Path(argv[0]).read_text()
+        raw = Path(argv[0]).read_text(encoding="utf-8")
         framework = str(json.loads(raw)["model"]["framework"])
     except (OSError, ValueError, LookupError, TypeError) as exc:
         writer.emit("error", {"code": "invalid_spec", "message": f"{type(exc).__name__}: {exc}"})
@@ -74,9 +74,13 @@ def main(argv: list[str] | None = None) -> int:
 
     signal.signal(signal.SIGTERM, _on_signal)
     signal.signal(signal.SIGINT, _on_signal)
+    if sys.platform == "win32":
+        signal.signal(signal.SIGBREAK, _on_signal)
 
-    import pyarrow.parquet  # noqa: F401 - I/O libraries load before the memory baseline: not model cost
-    import skops.io  # noqa: F401
+    import skops.io  # noqa: F401 - I/O libraries load before the memory baseline: not model cost
+
+    with contextlib.suppress(ImportError):  # not published for Windows on ARM
+        import pyarrow.parquet  # noqa: F401
 
     if spec.model.framework == "pytorch":
         import torch  # noqa: F401 - same reason: the framework import is not model cost

@@ -114,7 +114,7 @@ def run_benchmark(
     result["gpu_utilisation"] = _na(
         "model runs on CPU"
         if handle.device.value == "cpu"
-        else "GPU utilisation is not readable without elevated privileges on macOS"
+        else "GPU utilisation is not measured: there is no permission-free way that works on every system"
     )
 
     per_batch: list[dict[str, Any]] = []

@@ -20,4 +20,4 @@ Only the latest version on `main` receives fixes.
 
 - **Anyone with the token can do everything.** There is one token and no user accounts. Give it only to people you would let use the machine.
 - **A model file you marked as trusted** runs with your permissions. Job processes are not sandboxed from the file system.
-- The token is sent with every request, so use HTTPS for anything beyond your own machine (DEPLOYMENT_GUIDE.md).
+- The token is sent with every request, so use HTTPS for anything beyond your own machine (docs/deployment.md).

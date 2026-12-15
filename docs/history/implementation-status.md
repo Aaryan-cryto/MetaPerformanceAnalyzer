@@ -1,11 +1,11 @@
-# IMPLEMENTATION_STATUS.md
+# Implementation status
 
 Updated after every development phase. Legend: **Completed** · **Partial** · **Pending** · **Blocked** · **Needs verification**.
-Test evidence: TESTING_REPORT.md (latest run 2026-12-15).
+Test evidence: docs/testing.md (latest run 2026-12-15).
 
 ## Phase 0 — Repository discovery: **Completed** (2026-12-01)
 
-PROJECT_AUDIT.md, ARCHITECTURE.md and FEATURE_ROADMAP.md were written. Bugs B1–B14 were identified, each with evidence.
+docs/history/project-audit.md, docs/architecture.md and docs/history/roadmap.md were written. Bugs B1–B14 were identified, each with evidence.
 
 ## Phase 1 — Architecture and planning: **Completed** (2026-12-01)
 
@@ -44,20 +44,20 @@ The owner approved D1 (evaluation platform + Advisor), D2 (FastAPI / SQLAlchemy 
 | E11 | Advisor trained from experiment history | Completed | Becomes useful only after ≥ 5 datasets are in the history |
 | B-1…B-8 | API, DB + migrations, routers, uploads, scheduler, SSE, reports, reproduce | Completed | API tests also pass on Postgres; access token for non-local use |
 
-## Problem-statement track (PROBLEM_STATEMENT.md), started 2026-12-01
+## Problem-statement track (docs/problem-statement.md), started 2026-12-01
 
 | Item | Status | Evidence / notes |
 |---|---|---|
-| Precise problem, protocol, pre-registered success criteria | Completed | PROBLEM_STATEMENT.md |
-| Positioning vs. HAPEns, Caml | Completed | PROBLEM_STATEMENT.md §3 |
+| Precise problem, protocol, pre-registered success criteria | Completed | docs/problem-statement.md |
+| Positioning vs. HAPEns, Caml | Completed | docs/problem-statement.md §3 |
 | Meta-dataset collector (sequential, resumable) | Completed | `scripts/collect_meta.py`; pilot verified |
 | Measurement fixes found by the pilot (train time incl. checkpoint save; memory incl. lazy imports) | Completed | CHANGELOG "Fixed" |
 | Collection on OpenML-CC18, device 1 (M4 Pro) | Completed | 645/648 ok, 3 timeouts; `data/meta_runs/*.jsonl` (not committed; machine-specific) |
 | Predictor + conformal intervals + budgeted pick + Pareto + evaluation | Completed (code) | `mpa/engine/advisor/tradeoff.py`, `tests/test_tradeoff.py` (real-data fixture) |
-| Results against success criteria | Completed (device 1) | PROBLEM_STATEMENT.md §8, `results/tradeoff_cc18_m4pro_v1.json`. Criteria 1–2 met; criterion 3 met as written, but 81% abstention |
-| Protocol v2: relative-accuracy decomposition + risk-controlled decision rule | Completed | PROBLEM_STATEMENT.md §9 (registered) and §10 (results); `results/tradeoff_cc18_m4pro_v2.json`; all 3 v2 criteria met (MAE a tie with B1; risk rule picks λ = 0 at ε = 0.10) |
+| Results against success criteria | Completed (device 1) | docs/problem-statement.md §8, `results/tradeoff_cc18_m4pro_v1.json`. Criteria 1–2 met; criterion 3 met as written, but 81% abstention |
+| Protocol v2: relative-accuracy decomposition + risk-controlled decision rule | Completed | docs/problem-statement.md §9 (registered) and §10 (results); `results/tradeoff_cc18_m4pro_v2.json`; all 3 v2 criteria met (MAE a tie with B1; risk rule picks λ = 0 at ε = 0.10) |
 | Cross-device generalisation | **Blocked** | needs the collector run on ≥ 3 other machines |
-| Measurement test-retest noise | Completed (12 smallest datasets, same day) | PROBLEM_STATEMENT.md §8. Noise is well below the prediction error, except for training time (about ⅓) |
+| Measurement test-retest noise | Completed (12 smallest datasets, same day) | docs/problem-statement.md §8. Noise is well below the prediction error, except for training time (about ⅓) |
 
 ## Phase 3 — MacBook optimisation: **Completed** (2026-12-01)
 
@@ -69,7 +69,7 @@ The owner approved D1 (evaluation platform + Advisor), D2 (FastAPI / SQLAlchemy 
 | H3 | MPS→CPU fallback | Completed | `test_unsupported_op_falls_back_to_cpu` (injected fault) |
 | H4 | Memory feasibility check plus per-job watchdog | Completed | Phase 2 tests |
 | H5 | Out of memory → halve batch size and retry | Completed | `test_out_of_memory_halves_batch_size` (injected fault) |
-| H6 | HARDWARE_COMPATIBILITY.md with measured CPU-vs-MPS numbers | Completed | — |
+| H6 | docs/platforms.md with measured CPU-vs-MPS numbers | Completed | — |
 | — | Safe PyTorch artifacts (tensor-only weights; malicious archives refused) | Completed | `test_malicious_archives_are_rejected` |
 
 Not done (deliberately left out of the phase):
@@ -105,7 +105,7 @@ F1 (XGBoost) and F2 (LightGBM) are completed: `test_boosting_frameworks_end_to_e
 
 ## Phase 6 — Deployment: **Completed for self-hosting**
 
-Dockerfile, `compose.yaml`, access token, health check and DEPLOYMENT_GUIDE.md. A public hosted instance (D5) needs the owner's account and budget.
+Dockerfile, `compose.yaml`, access token, health check and docs/deployment.md. A public hosted instance (D5) needs the owner's account and budget.
 
 ## Phase 7 — Open source: **Completed**
 

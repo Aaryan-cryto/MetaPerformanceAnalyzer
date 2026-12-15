@@ -1,4 +1,4 @@
-# MODEL_SUPPORT_MATRIX.md
+# Models and metrics
 
 A framework is listed as **supported** only when its adapter is implemented **and** its tests pass. The `/api/v1/models/frameworks` endpoint reports the same status at runtime.
 

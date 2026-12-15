@@ -59,7 +59,7 @@ def run_sensitivity_analysis(
             )
     df = pd.DataFrame(rows)
     if output_dir is not None:
-        from mpa.engine.reporting.plots import plot_sensitivity
+        from mpa.demo.plots import plot_sensitivity
 
         plot_sensitivity(df, param_name, scoring, Path(output_dir))
     return df

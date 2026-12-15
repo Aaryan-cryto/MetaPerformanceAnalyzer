@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 from collections.abc import Callable
 from pathlib import Path
 
@@ -22,6 +23,9 @@ _EXT_TO_FORMAT = {
     ".pq": "parquet",
     ".xlsx": "excel",
 }
+
+if importlib.util.find_spec("pyarrow") is None:  # no Windows-on-ARM build yet: do not offer Parquet there
+    _EXT_TO_FORMAT = {ext: fmt for ext, fmt in _EXT_TO_FORMAT.items() if fmt != "parquet"}
 
 # Magic-byte signatures used to reject files whose content does not match their extension.
 _MAGIC = {"parquet": b"PAR1", "excel": b"PK\x03\x04"}

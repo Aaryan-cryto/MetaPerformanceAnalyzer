@@ -71,12 +71,26 @@ def _cpu_model() -> str | None:
         return _run(["sysctl", "-n", "machdep.cpu.brand_string"])
     if system == "Linux":
         try:
-            for line in Path("/proc/cpuinfo").read_text().splitlines():
-                if line.lower().startswith(("model name", "hardware")):
+            for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+                if line.lower().startswith("model name"):
                     return line.split(":", 1)[1].strip()
         except OSError:
-            return None
-    return platform.processor() or None
+            pass
+        # ARM kernels list part numbers only; lscpu translates them ("Neoverse-N2", "Cortex-A76").
+        for line in (_run(["lscpu"]) or "").splitlines():
+            if line.startswith("Model name:") and not line.endswith((":", "-")):
+                return line.split(":", 1)[1].strip()
+    if sys.platform == "win32":
+        import winreg
+
+        with (
+            contextlib.suppress(OSError),
+            winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+            ) as key,
+        ):
+            return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+    return platform.processor() or platform.machine() or None
 
 
 def _is_apple_silicon() -> bool:
@@ -177,7 +191,7 @@ def live_utilisation() -> dict[str, Any]:
         "ram_total_bytes": int(vm.total),
         "ram_percent": float(vm.percent),
         "load_average": list(load) if load else None,
-        "gpu": None,  # no portable, permission-free API for Apple GPU utilisation; reported as unavailable
-        "gpu_note": "GPU utilisation is not exposed without elevated privileges on macOS",
+        "gpu": None,  # no portable, permission-free API; reported as unavailable
+        "gpu_note": "GPU utilisation is not measured: there is no permission-free way that works on every system",
         "python_executable": sys.executable,
     }

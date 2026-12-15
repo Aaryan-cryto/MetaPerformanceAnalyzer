@@ -1,10 +1,10 @@
-# HARDWARE_COMPATIBILITY.md
+# Platforms and hardware
 
 Only combinations with test evidence are marked ✅.
 
 | Platform | Python | Status | Evidence |
 |---|---|---|---|
-| macOS 26.7.3, Apple M4 Pro (arm64, 12 cores, 24 GB) | 3.13.7 | ✅ Verified: full test suite (158 tests, incl. MPS) and `mpa serve` smoke test | TESTING_REPORT.md, 2026-12-01 |
+| macOS 26.7.3, Apple M4 Pro (arm64, 12 cores, 24 GB) | 3.13.7 | ✅ Verified: full test suite (158 tests, incl. MPS) and `mpa serve` smoke test | docs/testing.md, 2026-12-01 |
 | macOS arm64 (GitHub `macos-latest` runner) | 3.11–3.13 | ✅ Test suite passes in CI | `.github/workflows/ci.yml` |
 | Linux x86_64 (`ubuntu-latest`) | 3.11–3.13 | ✅ Test suite passes in CI | `.github/workflows/ci.yml` |
 | Windows | 3.13 | Partly: the test suite passes in CI (non-blocking), but cancelling a job kills it immediately, without clean-up | `.github/workflows/ci.yml` |
@@ -34,7 +34,7 @@ Setup: TorchMLPClassifier `[256, 128]`, OpenML bank-marketing (45,211 rows, 16 f
 | CPU | 1.71 | 0.742 | 3.36 ms | 4.03 ms | 14.07 ms | 208 MB | — |
 | MPS | 2.17 | 0.740 | 4.24 ms | 4.57 ms | 16.96 ms | 359 MB | 10 MB |
 
-**For small tabular networks, the Apple GPU is slower than the CPU** at every batch size tested. Host–device transfer and preprocessing dominate. This is a single measurement (one dataset, one run), not a general law. It is why the device has to be measured or predicted rather than assumed (PROBLEM_STATEMENT.md).
+**For small tabular networks, the Apple GPU is slower than the CPU** at every batch size tested. Host–device transfer and preprocessing dominate. This is a single measurement (one dataset, one run), not a general law. It is why the device has to be measured or predicted rather than assumed (docs/problem-statement.md).
 
 ## Fallbacks (implemented and tested)
 

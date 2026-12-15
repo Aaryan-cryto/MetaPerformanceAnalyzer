@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import threading
@@ -164,7 +163,6 @@ def test_lost_event_does_not_leave_the_job_running(client: TestClient, ds: dict[
     assert wait_job(client, e["jobs"][0]["id"])["status"] == "succeeded"
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="uses SIGKILL")
 def test_workers_die_with_a_killed_server(tmp_path: Path, breast_cancer_df: pd.DataFrame) -> None:
     port = 18931
     env = {**os.environ, "MPA_HOME": str(tmp_path / "h"), "MPA_DATABASE_URL": ""}
@@ -191,12 +189,26 @@ def test_workers_die_with_a_killed_server(tmp_path: Path, breast_cancer_df: pd.D
             _wait_stage(c, e["jobs"][0]["id"], "train")
         workers = psutil.Process(srv.pid).children()
         assert workers
-        srv.send_signal(signal.SIGKILL)
+        srv.kill()
         _gone, alive = psutil.wait_procs(workers, timeout=10)
         assert not alive
     finally:
         srv.kill()
         srv.wait()
+
+
+def test_names_in_any_language(client: TestClient, iris_df: pd.DataFrame) -> None:
+    """Job files used the system's legacy encoding on Windows, which cannot hold these names."""
+    df = iris_df.rename(columns={"target": "種類", "sepal length (cm)": "длина — µm"})
+    df["種類"] = df["種類"].map({"setosa": "सेटोसा", "versicolor": "ß", "virginica": "バージニカ"})
+    dv = upload_dataset(client, "アイリス", df, target="種類")["versions"][0]["id"]
+    m = create_model(client, "модель", "LogisticRegression")
+    e = create_experiment(client, name="実験", model_id=m["id"], dataset_version_id=dv)
+    j = wait_job(client, e["jobs"][0]["id"])
+    assert j["status"] == "succeeded", j
+    r = result_for(client, e["id"])
+    assert set(r["metrics"]["confusion_matrix"]["value"]["labels"]) == {"सेटोसा", "ß", "バージニカ"}
+    assert "実験" in client.get(f"{A}/results/{r['id']}/report").text
 
 
 # ------------------------------------------------------------------ honest evaluation

@@ -3,7 +3,7 @@
 Models are trained as ``Pipeline([("prep", ColumnTransformer), ("model", estimator)])`` so a saved
 artifact is self-contained (raw feature frame in, predictions out). Persistence uses ``skops``,
 whose loader only instantiates allow-listed types; pickle/joblib is refused unless explicitly
-trusted (see ARCHITECTURE.md §2.2).
+trusted (see docs/architecture.md §2.2).
 """
 
 from __future__ import annotations
@@ -315,7 +315,7 @@ class SklearnAdapter(ModelAdapter):
             resumed = self.load(ctx.resume_from, handle.spec, trust=False)
             pipe = resumed.obj
             meta_path = ctx.resume_from.with_suffix(".json")
-            meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+            meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
             start_epoch = int(meta.get("epoch", 0)) + 1
             history = list(meta.get("history", []))
             notes.append(f"Resumed from checkpoint {ctx.resume_from.name} at epoch {start_epoch}.")
@@ -421,7 +421,7 @@ class SklearnAdapter(ModelAdapter):
         path = self.save(
             ModelHandle(Pipeline([("prep", prep), ("model", est)]), spec, fitted=True), d / f"{name}.skops"
         )
-        (d / f"{name}.json").write_text(json.dumps({"epoch": epoch, "history": history}))
+        (d / f"{name}.json").write_text(json.dumps({"epoch": epoch, "history": history}), encoding="utf-8")
         return str(path)
 
     # ------------------------------------------------------------------ inference

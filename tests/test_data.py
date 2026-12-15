@@ -29,6 +29,7 @@ def test_loaders_roundtrip(tmp_path: Path, iris_df: pd.DataFrame, fmt: str) -> N
     elif fmt == "jsonl":
         iris_df.to_json(p, orient="records", lines=True)
     elif fmt == "parquet":
+        pytest.importorskip("pyarrow")
         iris_df.to_parquet(p)
     else:
         iris_df.to_excel(p, index=False)

@@ -21,9 +21,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
-      - run: ruff check mpa tests main.py
-      - run: ruff format --check mpa tests main.py
+      - run: ruff check mpa tests scripts
+      - run: ruff format --check mpa tests scripts
       - run: mypy
+      - run: mypy --platform win32
 
   web:
     runs-on: ubuntu-latest
@@ -51,19 +52,23 @@ jobs:
           path: web/playwright-report
 
   test:
+    # Every operating system and processor type the README promises.
     needs: lint
+    name: ${{ matrix.name }}, Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
-        python: ["3.11", "3.12", "3.13"]
         include:
-          # Jobs cannot be cancelled gently on Windows (no SIGTERM), so it is tested but not yet supported.
-          - os: windows-latest
-            python: "3.13"
-            experimental: true
+          - { name: Linux x86-64, os: ubuntu-latest, python: "3.11" }
+          - { name: Linux x86-64, os: ubuntu-latest, python: "3.12" }
+          - { name: Linux x86-64, os: ubuntu-latest, python: "3.14" }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm, python: "3.13" }
+          - { name: macOS Apple silicon, os: macos-latest, python: "3.13" }
+          - { name: macOS Intel, os: macos-15-intel, python: "3.13" }
+          - { name: Windows x86-64, os: windows-latest, python: "3.11" }
+          - { name: Windows x86-64 with PyTorch, os: windows-latest, python: "3.13", extras: ",torch" }
+          - { name: Windows ARM64, os: windows-11-arm, python: "3.13" }
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -71,7 +76,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - if: runner.os == 'macOS'
         run: brew install libomp
-      - run: pip install -e ".[dev,boosting]"
+      - run: pip install -e ".[dev,boosting${{ matrix.extras }}]"
+      - run: mpa hardware
       - run: pytest -q
 
   full:
@@ -98,7 +104,11 @@ jobs:
           MPA_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/mpa
 
   docker:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm] # x86-64 and ARM64 images
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
       - run: docker compose up -d --build --wait

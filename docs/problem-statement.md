@@ -1,4 +1,4 @@
-# PROBLEM_STATEMENT.md
+# Problem statement
 
 Status: **active** (2026-12-01). Every task in the roadmap is judged against this document.
 

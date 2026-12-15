@@ -1,0 +1,14 @@
+# Settings of `mpa demo`.
+demo:
+  seed: 42
+  n_samples: 500
+  n_features: 10
+  test_size: 0.2
+
+parameters:
+  advisor:
+    learner: "rf"        # rf | linear | mlp
+    min_datasets: 5
+  sensitivity_analysis:
+    rf_n_estimators: [10, 50, 100]
+    cv_folds: 5

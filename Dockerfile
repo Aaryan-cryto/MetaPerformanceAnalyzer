@@ -1,5 +1,5 @@
 # Build:  docker build -t mpa .            (add --build-arg EXTRAS=boosting,postgres,torch for PyTorch)
-# Run:    see DEPLOYMENT_GUIDE.md or compose.yaml. MPA_API_TOKEN is required.
+# Run:    see docs/deployment.md or compose.yaml. MPA_API_TOKEN is required.
 FROM node:24-slim AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json web/.npmrc ./

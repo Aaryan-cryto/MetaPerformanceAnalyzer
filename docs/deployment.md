@@ -42,7 +42,7 @@ Give the server enough memory for `MPA_MAX_CONCURRENT_JOBS` × `MPA_JOB_MEMORY_L
 
 ## Settings
 
-Set these as environment variables or in a `.env` file. [.env.example](.env.example) lists them all.
+Set these as environment variables or in a `.env` file. [.env.example](../.env.example) lists them all.
 
 | Variable | Default | Meaning |
 |---|---|---|

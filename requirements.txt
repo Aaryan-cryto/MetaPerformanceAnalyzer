@@ -1,4 +1,0 @@
-# Dependencies are declared in pyproject.toml. This file is kept so `pip install -r requirements.txt`
-# from the original README still works; it installs the package itself (runtime dependencies only).
-# Developers: pip install -e ".[dev]"   (optionally with -c requirements/constraints-*.txt)
--e .

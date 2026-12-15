@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -14,6 +12,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from mpa.api.scheduler import OWN_GROUP, STOP_SIGNAL
 from mpa.engine.jobs.events import parse_event
 
 pytestmark = pytest.mark.slow
@@ -123,10 +122,7 @@ def test_memory_limit_kills_job(tmp_path: Path, breast_cancer_df: pd.DataFrame) 
     assert events[-1]["type"] == "error" and events[-1]["payload"]["code"] == "insufficient_resources"
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32", reason="Windows SIGTERM is TerminateProcess; it cannot be caught"
-)
-def test_sigterm_cancels_cooperatively(tmp_path: Path, breast_cancer_df: pd.DataFrame) -> None:
+def test_stop_signal_cancels_cooperatively(tmp_path: Path, breast_cancer_df: pd.DataFrame) -> None:
     big = pd.concat([breast_cancer_df] * 40, ignore_index=True)
     spec = _spec(
         tmp_path,
@@ -140,13 +136,14 @@ def test_sigterm_cancels_cooperatively(tmp_path: Path, breast_cancer_df: pd.Data
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        **OWN_GROUP,
     )
     assert proc.stdout is not None
     for line in proc.stdout:  # wait until training has started
         ev = parse_event(line)
         if ev and ev["type"] == "epoch":
             break
-    proc.send_signal(signal.SIGTERM)
+    proc.send_signal(STOP_SIGNAL)
     out, _ = proc.communicate(timeout=60)
     events = [e for e in (parse_event(x) for x in out.splitlines()) if e]
     assert proc.returncode == 130
@@ -154,19 +151,20 @@ def test_sigterm_cancels_cooperatively(tmp_path: Path, breast_cancer_df: pd.Data
 
 
 def test_legacy_demo_runs_and_is_idempotent(tmp_path: Path) -> None:
-    root = Path(__file__).resolve().parents[1]
-    shutil.copytree(root / "configs", tmp_path / "configs")
-    shutil.copy(root / "main.py", tmp_path / "main.py")
     rows = []
     for _ in range(2):
         t0 = time.time()
         r = subprocess.run(
-            [sys.executable, str(tmp_path / "main.py")], cwd="/", capture_output=True, text=True, timeout=300
+            [sys.executable, "-m", "mpa.cli", "demo", "--out", "out"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=300,
         )
         assert r.returncode == 0, r.stderr[-2000:]
         assert time.time() - t0 < 300
-        rows.append(len(pd.read_csv(tmp_path / "data/meta_data/meta_dataset.csv")))
+        rows.append(len(pd.read_csv(tmp_path / "out/meta_dataset.csv")))
         assert "needs results on at least" in r.stderr  # Advisor refuses instead of fabricating
         assert "FutureWarning" not in r.stderr
     assert rows == [3, 3]
-    assert (tmp_path / "outputs/plots/model_comparison.png").exists()
+    assert (tmp_path / "out/plots/model_comparison.png").exists()

@@ -271,7 +271,7 @@ class TorchAdapter(ModelAdapter):
             resumed = self.load(ctx.resume_from, handle.spec)
             handle.obj = o = resumed.obj
             meta = (
-                json.loads(ctx.resume_from.with_suffix(".json").read_text())
+                json.loads(ctx.resume_from.with_suffix(".json").read_text(encoding="utf-8"))
                 if ctx.resume_from.with_suffix(".json").exists()
                 else {}
             )
@@ -402,7 +402,9 @@ class TorchAdapter(ModelAdapter):
     ) -> str:
         d.mkdir(parents=True, exist_ok=True)
         path = self.save(handle, d / f"{name}{self.artifact_suffix}")
-        path.with_suffix(".json").write_text(json.dumps({"epoch": epoch, "history": history}))
+        path.with_suffix(".json").write_text(
+            json.dumps({"epoch": epoch, "history": history}), encoding="utf-8"
+        )
         return str(path)
 
     # ------------------------------------------------------------------ inference

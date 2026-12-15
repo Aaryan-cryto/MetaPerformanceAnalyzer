@@ -1,4 +1,4 @@
-# PROJECT_AUDIT.md — MetaPerformanceAnalyzer
+# Audit of the original code
 
 **Audit date:** 2026-12-01
 **Audited revision:** `1b61a4e` ("Initial commit: Meta-Learning Performance Analyzer framework", 2026-10-14). This is the only commit on GitHub `main`. The local branch `audit/initial-pipeline` points at the same commit.
@@ -251,7 +251,7 @@ Everything in Parts 3–11 of the directive beyond basic sklearn classification 
 5. Dead modules (regression, clustering, traditional meta-learner, `train_*` helpers, config).
 6. Placeholder values in outputs (B5–B7).
 
-## 17. Recommended improvements (summary — detail in FEATURE_ROADMAP.md)
+## 17. Recommended improvements (summary — detail in docs/history/roadmap.md)
 
 1. **Fix B1–B9 in place** in the existing modules, behind regression tests. The modules are small and worth keeping.
 2. Turn `src/` into an installable package (`mpa`), with the existing modules relocated, not rewritten.

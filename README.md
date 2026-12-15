@@ -1,6 +1,6 @@
 # MetaPerformanceAnalyzer
 
-**Problem we solve** ([PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)): for an unseen tabular dataset and a given device, predict each candidate model's quality, latency, memory and training time *before training it*, with calibrated intervals, and recommend the models that fit your latency/memory budget.
+**Problem we solve** ([docs/problem-statement.md](docs/problem-statement.md)): for an unseen tabular dataset and a given device, predict each candidate model's quality, latency, memory and training time *before training it*, with calibrated intervals, and recommend the models that fit your latency/memory budget.
 
 The platform underneath trains, evaluates, benchmarks and compares models reproducibly; its measurements are the data the predictor learns from.
 
@@ -8,7 +8,7 @@ The platform underneath trains, evaluates, benchmarks and compares models reprod
 
 ## What you can do with it
 
-- **Predict before training.** The Advisor ranks nine scikit-learn classifiers for your dataset by accuracy, latency, memory and training time, with 90% intervals, and picks one that fits your budget, or says that none does. [How well it works, and where it does not](PROBLEM_STATEMENT.md#10-results-protocol-v2-2026-12-01).
+- **Predict before training.** The Advisor ranks nine scikit-learn classifiers for your dataset by accuracy, latency, memory and training time, with 90% intervals, and picks one that fits your budget, or says that none does. [How well it works, and where it does not](docs/problem-statement.md#10-results-protocol-v2-2026-12-01).
 - **Train and evaluate.** Models from scikit-learn (26), XGBoost, LightGBM and PyTorch (tabular networks, on CPU or the Apple GPU), with seeded splits, optional cross-validation, early stopping, and checkpoints to resume from.
 - **Benchmark inference.** Latency percentiles, throughput, memory, model size and load time, each marked as measured, estimated or unavailable.
 - **Compare and reproduce.** Side-by-side results with warnings when hardware, data or splits differ. Every result stores its seed, configuration, data fingerprint, package versions and hardware, and can be re-run with one click.
@@ -62,17 +62,17 @@ Data is stored in `~/.mpa` (change it with `MPA_HOME`). For web development, run
 
 | Document | Contents |
 |---|---|
-| [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) | What the Advisor predicts, how it was tested, results and limits |
-| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | Docker, HTTPS, settings, backup and upgrades |
-| [PROJECT_AUDIT.md](PROJECT_AUDIT.md) | Audit of the original code (bugs B1–B14) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Engine / backend / web separation, adapters, worker protocol |
-| [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) | Remaining work with acceptance criteria |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | What is done, partial, pending or blocked |
-| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | REST/SSE conventions and endpoints |
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Tables and reproducibility record |
-| [MODEL_SUPPORT_MATRIX.md](MODEL_SUPPORT_MATRIX.md) | Frameworks, estimators, metrics |
-| [HARDWARE_COMPATIBILITY.md](HARDWARE_COMPATIBILITY.md) | Verified platforms and accelerators |
-| [TESTING_REPORT.md](TESTING_REPORT.md) | Latest test run and what it covers |
+| [docs/problem-statement.md](docs/problem-statement.md) | What the Advisor predicts, how it was tested, results and limits |
+| [docs/deployment.md](docs/deployment.md) | Docker, HTTPS, settings, backup and upgrades |
+| [docs/history/project-audit.md](docs/history/project-audit.md) | Audit of the original code (bugs B1–B14) |
+| [docs/architecture.md](docs/architecture.md) | Engine / backend / web separation, adapters, worker protocol |
+| [docs/history/roadmap.md](docs/history/roadmap.md) | Remaining work with acceptance criteria |
+| [docs/history/implementation-status.md](docs/history/implementation-status.md) | What is done, partial, pending or blocked |
+| [docs/api.md](docs/api.md) | REST/SSE conventions and endpoints |
+| [docs/database.md](docs/database.md) | Tables and reproducibility record |
+| [docs/models-and-metrics.md](docs/models-and-metrics.md) | Frameworks, estimators, metrics |
+| [docs/platforms.md](docs/platforms.md) | Verified platforms and accelerators |
+| [docs/testing.md](docs/testing.md) | Latest test run and what it covers |
 
 ## Security
 

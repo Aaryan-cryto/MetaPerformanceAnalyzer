@@ -1,6 +1,6 @@
 """The original 10-step meta-learning pipeline, rebuilt on the fixed modules.
 
-Run with ``python main.py`` or ``mpa demo``. Differences from the original (see PROJECT_AUDIT.md):
+Run with ``mpa demo``. Differences from the original (see docs/history/project-audit.md):
 split happens *before* preprocessing (B4); meta-features use raw data (B8); meta-dataset writes are
 idempotent (B3); the Advisor refuses to predict without enough datasets instead of printing
 identical numbers (B2); the AutoML table compares measured values only (B5); config.yaml is read.
@@ -18,26 +18,25 @@ import yaml
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 
+from mpa.demo.automl_baseline import compare_with_automl
+from mpa.demo.meta_store import update_meta_dataset
+from mpa.demo.plots import plot_dataset_difficulty, plot_performance_comparison
+from mpa.demo.recommender import Recommender
+from mpa.demo.sweep import run_sensitivity_analysis
 from mpa.engine.adapters.sklearn_catalogue import get_classification_models
 from mpa.engine.advisor.advisor import Advisor, Observation
 from mpa.engine.advisor.difficulty import DifficultyScorer
 from mpa.engine.advisor.meta_features import MetaFeatureExtractor
-from mpa.engine.advisor.meta_store import update_meta_dataset
-from mpa.engine.advisor.recommender import Recommender
 from mpa.engine.data.loaders import frame_fingerprint
 from mpa.engine.data.preprocess import DataPreprocessor
 from mpa.engine.env import config_hash
 from mpa.engine.evaluation.metrics import evaluate_model
-from mpa.engine.experiments.automl_baseline import compare_with_automl
-from mpa.engine.experiments.sweep import run_sensitivity_analysis
-from mpa.engine.reporting.plots import plot_dataset_difficulty, plot_performance_comparison
 
 logger = logging.getLogger("mpa.demo")
 
 
-def load_config(root: Path) -> dict[str, Any]:
-    with (root / "configs" / "config.yaml").open() as fh:
-        cfg: dict[str, Any] = yaml.safe_load(fh)
+def load_config() -> dict[str, Any]:
+    cfg: dict[str, Any] = yaml.safe_load(Path(__file__).with_name("config.yaml").read_text(encoding="utf-8"))
     return cfg
 
 
@@ -52,16 +51,14 @@ def create_dummy_dataset(path: Path, n_samples: int, n_features: int, seed: int)
     return path
 
 
-def main(root: Path | None = None) -> dict[str, Any]:
-    root = (root or Path.cwd()).resolve()
-    cfg = load_config(root)
+def main(out: Path) -> dict[str, Any]:
+    out = out.resolve()
+    cfg = load_config()
     demo, params = cfg["demo"], cfg["parameters"]
     seed = int(demo["seed"])
-    raw_path = create_dummy_dataset(
-        root / cfg["paths"]["data"]["raw"] / "dummy.csv", demo["n_samples"], demo["n_features"], seed
-    )
-    meta_csv = root / cfg["paths"]["data"]["meta_data"] / "meta_dataset.csv"
-    plots = root / cfg["paths"]["outputs"]["plots"]
+    raw_path = create_dummy_dataset(out / "dummy.csv", demo["n_samples"], demo["n_features"], seed)
+    meta_csv = out / "meta_dataset.csv"
+    plots = out / "plots"
 
     logger.info("Step 1-2: load, split, then preprocess (fit on train only)")
     raw = pd.read_csv(raw_path)

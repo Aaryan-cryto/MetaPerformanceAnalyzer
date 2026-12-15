@@ -597,7 +597,7 @@ export interface paths {
         };
         /**
          * Predicted accuracy, latency, memory and training time per candidate model, with a budgeted pick
-         * @description PROBLEM_STATEMENT.md protocol v2, trained on this device's measurements. Nothing is trained on the
+         * @description docs/problem-statement.md protocol v2, trained on this device's measurements. Nothing is trained on the
          *     dataset itself: predictions come from its meta-features only.
          */
         get: operations["advisor_tradeoff_api_v1_advisor_tradeoff_get"];
