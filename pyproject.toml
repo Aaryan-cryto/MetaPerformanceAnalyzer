@@ -45,7 +45,7 @@ torch = [
   "torch>=2.3; (sys_platform != 'darwin' or platform_machine != 'x86_64') and (sys_platform != 'win32' or platform_machine != 'ARM64')",
 ]
 boosting = ["xgboost>=2.1", "lightgbm>=4.5; sys_platform != 'win32' or platform_machine != 'ARM64'"]
-postgres = ["psycopg[binary]>=3.2"]
+postgres = ["psycopg[binary]>=3.2; sys_platform != 'win32' or platform_machine != 'ARM64'"]
 collect = ["openml>=0.15"]  # scripts/fetch_openml_cc18.py
 
 [project.urls]

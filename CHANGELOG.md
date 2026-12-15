@@ -2,6 +2,13 @@
 
 ## [Unreleased] — 0.2.0
 
+### Platforms and layout
+- Windows, Linux and macOS are supported on x86-64 and ARM64, and CI tests each. Libraries with no build for a system are skipped by the installer.
+- Cancelling a job on Windows stops it cleanly; it used to be killed.
+- Names in any language work on Windows, and the processor is identified on Windows and ARM.
+- Documents moved to `docs/`, and the original demo to `mpa/demo`. `main.py`, `requirements.txt` and `configs/` are gone: use `mpa demo` and `pip install -e .`. The demo's plotting libraries are now an extra (`.[demo]`).
+- Two jobs of the same model that ended together could get the same version number on Postgres, and one failed.
+
 ### Added
 - Apache-2.0 licence.
 - XGBoost and LightGBM adapters (`pip install ".[boosting]"`).

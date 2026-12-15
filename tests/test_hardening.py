@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -146,6 +147,26 @@ def test_cancel_before_the_worker_is_registered(client: TestClient, ds: dict[str
     assert wait_job(client, e["jobs"][0]["id"], timeout=30)["status"] == "cancelled"
     with factory() as s:
         assert s.get(Job, e["jobs"][0]["id"]).cancel_requested
+
+
+def test_jobs_finishing_together_get_different_model_versions(
+    client: TestClient, ds: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both used to pick the same version number; one job then failed although its training had worked.
+    Only Postgres shows it: SQLite lets one writer in at a time."""
+    real = shutil.copy2
+
+    def slow_copy(src: Any, dst: Any) -> Any:
+        time.sleep(1.5)  # keeps the first job between choosing its number and saving it
+        return real(src, dst)
+
+    monkeypatch.setattr("mpa.api.scheduler.shutil.copy2", slow_copy)
+    m = create_model(client, "lr", "LogisticRegression")
+    body = {"model_id": m["id"], "dataset_version_id": ds["versions"][0]["id"]}
+    exps = [create_experiment(client, name=f"p{i}", **body) for i in range(2)]
+    assert [wait_job(client, e["jobs"][0]["id"])["status"] for e in exps] == ["succeeded"] * 2
+    versions = client.get(f"{A}/models/{m['id']}").json()["versions"]
+    assert [v["version"] for v in versions] == [1, 2]
 
 
 def test_lost_event_does_not_leave_the_job_running(client: TestClient, ds: dict[str, Any]) -> None:

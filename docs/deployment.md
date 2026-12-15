@@ -5,7 +5,7 @@ MetaPerformanceAnalyzer is a **single-server application for one person or one t
 ## On your own computer
 
 ```bash
-pip install -e ".[boosting]"
+pip install -e ".[boosting]"      # see the README for Windows and PyTorch
 cd web && npm ci && npm run build && cd ..
 mpa serve --static web/dist
 ```

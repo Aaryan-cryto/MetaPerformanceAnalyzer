@@ -238,7 +238,7 @@ flowchart TB
 | `evaluation/metrics.py` | `mpa/engine/evaluation/metrics/*` | Expanded into the metric registry. |
 | `meta_learning/*`, `recommendation/*` | `mpa/engine/advisor/*` | Trained on real experiment history. Model identity becomes an input. Leave-one-dataset-out validation. |
 | `difficulty/difficulty_score.py` | `mpa/engine/advisor/difficulty.py` | Kept and labelled "heuristic". Calibrated later against history. |
-| `hyperparameter/sensitivity.py` | `mpa/engine/experiments/sweep.py` | Generalised. Failures recorded as failures. |
-| `automl_comparison/automl.py` | `mpa/engine/experiments/automl_baseline.py` | Optional. Compares *measured* vs *measured* only. |
+| `hyperparameter/sensitivity.py` | `mpa/demo/sweep.py` | Generalised. Failures recorded as failures. |
+| `automl_comparison/automl.py` | `mpa/demo/automl_baseline.py` | Optional. Compares *measured* vs *measured* only. |
 | `visualization/dashboard.py` | Web charts (plus kept as a static report exporter) | — |
-| `main.py` | `mpa run-legacy-demo` CLI command | Same demo pipeline, now on the fixed modules. |
+| `main.py` | `mpa/demo`, run with `mpa demo` | Same demo pipeline, now on the fixed modules. |

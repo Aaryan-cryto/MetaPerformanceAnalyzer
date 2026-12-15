@@ -1,5 +1,7 @@
 # Testing
 
+Newest first. Earlier entries describe the code as it was then.
+
 ## Run of 2026-12-15 (hardening and release preparation)
 
 On the M4 Pro (macOS, Python 3.13.7):

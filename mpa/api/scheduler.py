@@ -120,6 +120,7 @@ class Scheduler:
         self.poll_interval_s = poll_interval_s
         self._running: dict[str, _RunningJob] = {}
         self._lock = threading.Lock()
+        self._result_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._home_lock: IO[str] | None = None
@@ -390,7 +391,8 @@ class Scheduler:
     def _handle_event(self, rj: _RunningJob, etype: str, payload: dict[str, Any]) -> None:
         if etype == "result":
             try:
-                self._store_result(rj.job_id, payload)
+                with self._result_lock:  # jobs of one model that end together need different version numbers
+                    self._store_result(rj.job_id, payload)
                 rj.got_result = True
             except Exception as exc:
                 logger.exception("Failed to store result for %s", rj.job_id)

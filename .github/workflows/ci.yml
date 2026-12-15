@@ -16,8 +16,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
@@ -29,11 +29,11 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install -e ".[boosting]"
@@ -45,7 +45,7 @@ jobs:
         working-directory: web
       - run: npm run test:e2e
         working-directory: web
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
@@ -61,7 +61,7 @@ jobs:
         include:
           - { name: Linux x86-64, os: ubuntu-latest, python: "3.11" }
           - { name: Linux x86-64, os: ubuntu-latest, python: "3.12" }
-          - { name: Linux x86-64, os: ubuntu-latest, python: "3.14" }
+          - { name: Linux x86-64, os: ubuntu-latest, python: "3.15" }
           - { name: Linux ARM64, os: ubuntu-24.04-arm, python: "3.13" }
           - { name: macOS Apple silicon, os: macos-latest, python: "3.13" }
           - { name: macOS Intel, os: macos-15-intel, python: "3.13" }
@@ -70,8 +70,8 @@ jobs:
           - { name: Windows ARM64, os: windows-11-arm, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - if: runner.os == 'macOS'
@@ -93,8 +93,8 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres -d mpa" --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
@@ -110,7 +110,7 @@ jobs:
         os: [ubuntu-latest, ubuntu-24.04-arm] # x86-64 and ARM64 images
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker compose up -d --build --wait
         env:
           MPA_API_TOKEN: ci-token-not-a-secret
