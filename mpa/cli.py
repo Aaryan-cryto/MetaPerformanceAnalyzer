@@ -37,7 +37,11 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 def _demo(args: argparse.Namespace) -> int:
-    from mpa.demo.pipeline import main
+    try:
+        from mpa.demo.pipeline import main
+    except ImportError as exc:
+        print(f"The demo needs extra libraries ({exc}). Run: pip install '.[demo]'", file=sys.stderr)
+        return 2
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     main(Path(args.out))

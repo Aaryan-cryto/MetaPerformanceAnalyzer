@@ -52,10 +52,20 @@ def test_loaders_roundtrip(tmp_path: Path, iris_df: pd.DataFrame, fmt: str) -> N
     ],
 )
 def test_loader_rejects_invalid_files(tmp_path: Path, name: str, content: bytes, msg: str) -> None:
+    if name.endswith(".parquet"):
+        pytest.importorskip("pyarrow")
     p = tmp_path / name
     p.write_bytes(content)
     with pytest.raises(DatasetError, match=msg):
         load_table(p)
+
+
+@pytest.mark.parametrize("pad", [0, 1, 2])
+def test_long_non_english_text_is_accepted(tmp_path: Path, pad: int) -> None:
+    """The first 4096 bytes are checked; a three-byte character across that edge used to be an error."""
+    p = tmp_path / "ja.csv"
+    p.write_bytes(("x" * pad + "a\n" + "種" * 3000 + "\n").encode())
+    assert len(load_table(p)) == 1
 
 
 def test_unsupported_extension(tmp_path: Path) -> None:

@@ -7,6 +7,7 @@
 - Cancelling a job on Windows stops it cleanly; it used to be killed.
 - Names in any language work on Windows, and the processor is identified on Windows and ARM.
 - Documents moved to `docs/`, and the original demo to `mpa/demo`. `main.py`, `requirements.txt` and `configs/` are gone: use `mpa demo` and `pip install -e .`. The demo's plotting libraries are now an extra (`.[demo]`).
+- Text files with many non-English characters were sometimes rejected as "not valid UTF-8".
 - Two jobs of the same model that ended together could get the same version number on Postgres, and one failed.
 
 ### Added
