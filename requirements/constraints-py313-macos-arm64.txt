@@ -41,7 +41,7 @@ mypy_extensions==1.2.0
 narwhals==2.27.1
 networkx==3.7
 numpy==2.5.4
-openml==0.15.1
+openml==0.15.2
 openpyxl==3.1.5
 opentelemetry-api==1.45.2
 packaging==26.3
