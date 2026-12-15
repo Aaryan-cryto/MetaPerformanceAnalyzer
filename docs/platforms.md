@@ -7,7 +7,7 @@ Only combinations with test evidence are marked ✅.
 | Linux | x86-64 | 3.11, 3.12, 3.13, 3.15 | — |
 | Linux | ARM64 | 3.13 | — |
 | macOS | Apple silicon | 3.13; also by hand on an M4 Pro, with MPS | — |
-| macOS | Intel | 3.13 | PyTorch |
+| macOS | Intel | 3.13 | PyTorch. XGBoost and LightGBM are not tested here: Homebrew must compile `libomp` |
 | Windows | x86-64 | 3.11, 3.13 | — |
 | Windows | ARM64 | 3.13 | PyTorch, LightGBM, Parquet (pyarrow), the Postgres driver |
 | Docker | x86-64 and ARM64 | 3.15 | PyTorch unless you build with it |

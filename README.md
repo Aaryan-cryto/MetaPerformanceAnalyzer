@@ -20,7 +20,7 @@ Give it a dataset. It predicts how accurate, how fast, how large and how slow to
 
 | System | Intel / AMD (x86-64) | ARM64 |
 |---|---|---|
-| **macOS** | ✅ Intel Macs, without PyTorch ¹ | ✅ Apple silicon (M1 and later) |
+| **macOS** | ✅ Intel Macs, without PyTorch ¹ ² | ✅ Apple silicon (M1 and later) |
 | **Windows** | ✅ | ✅ without PyTorch, LightGBM and Parquet files ¹ |
 | **Linux** | ✅ | ✅ such as Raspberry Pi 5, AWS Graviton, Ampere |
 | **Docker** | ✅ | ✅ |
@@ -28,6 +28,8 @@ Give it a dataset. It predicts how accurate, how fast, how large and how slow to
 Needs a 64-bit processor and Python 3.11 or newer. [CI](.github/workflows/ci.yml) runs the tests on every combination in this table.
 
 ¹ The makers of these libraries publish no version for that system. The installer skips them and everything else works. On Windows ARM64 you can install the x86-64 version of Python instead to get all of them.
+
+² XGBoost and LightGBM need `libomp`, which Homebrew has to compile on Intel Macs; that can take an hour. Until it is there, the app lists the two as unavailable and everything else works. They are not covered by the tests on Intel Macs.
 
 ### Graphics processors (PyTorch models only)
 

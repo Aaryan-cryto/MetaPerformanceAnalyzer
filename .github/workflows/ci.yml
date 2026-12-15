@@ -74,7 +74,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - if: runner.os == 'macOS'
+      # Homebrew has no ready-made libomp for Intel Macs; compiling it takes too long here, so XGBoost and
+      # LightGBM are reported as unavailable there and their tests are skipped.
+      - if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: brew install libomp
       - run: pip install -e ".[dev,boosting${{ matrix.extras }}]"
       - run: mpa hardware

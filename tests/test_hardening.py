@@ -320,7 +320,6 @@ def test_boosting_frameworks_end_to_end(
     client: TestClient, framework: str, breast_cancer_df: pd.DataFrame, diabetes_df: pd.DataFrame
 ) -> None:
     """Through the worker on purpose: fitting in this process could crash it (see boosting_adapter)."""
-    pytest.importorskip(framework)
     status = {f["framework"]: f for f in client.get(f"{A}/models/frameworks").json()}[framework]
     if not status["installed"]:
         pytest.skip(status["reason"])
