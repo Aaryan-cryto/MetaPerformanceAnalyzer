@@ -5,7 +5,7 @@ The authoritative, always-current reference is the OpenAPI document served by th
 - Interactive docs: `http://127.0.0.1:8765/api/v1/docs`
 - Machine-readable schema: `/api/v1/openapi.json` (the web client's types are generated from it)
 
-This page explains the conventions and the workflow. The table below lists all 41 operations.
+This page explains the conventions and the workflow. The table below lists all 44 operations.
 
 ## Conventions
 
@@ -23,7 +23,7 @@ This page explains the conventions and the workflow. The table below lists all 4
 
 ## Why there are no `/training`, `/evaluation` or `/benchmark` endpoints
 
-Training, evaluation and benchmarking are **experiment kinds**: `POST /experiments` with `kind = train | evaluate | benchmark`. Separate endpoints would duplicate the same lifecycle (validate → queue job → stream events → store result).
+Training, evaluation and benchmarking are **experiment kinds**: `POST /experiments` with `kind = train | evaluate | benchmark | predict`. Separate endpoints would duplicate the same lifecycle (validate → queue job → stream events → store result).
 
 ## Typical workflow
 
@@ -44,7 +44,7 @@ POST /experiments/{id}/resume     continue a cancelled or failed run from its la
 
 | Field | Notes |
 |---|---|
-| `kind` | `train` (catalogue models only), `evaluate` / `benchmark` (need a model version; the latest is used by default) |
+| `kind` | `train` (catalogue models only), `evaluate` / `benchmark` / `predict` (need a model version; the latest is used by default). `predict` needs no target column and ignores `split` and `metrics`. |
 | `split` | `{test_size: 0.2, val_size: 0.0, stratify: true, shuffle: true}`. Seeded and deterministic. `evaluate` on the model's own training dataset must use the training run's split and seed (422 otherwise). |
 | `cv_folds` | 0 (off) or 2–20; `train` only. Cross-validates on the training rows; the result is in `training.cross_validation`. Not combinable with early stopping. |
 | `training` | `{epochs, batch_size, learning_rate, optimizer, loss, early_stopping: {enabled, patience, min_delta}, checkpoint_every, threads}`. `epochs` applies only to iterative models (`capabilities.iterative`). Knobs a model lacks are rejected, never ignored. |
@@ -88,6 +88,7 @@ POST /experiments/{id}/resume     continue a cancelled or failed run from its la
 | results | `GET` | `/api/v1/results/summaries` | Compact rows for tables and charts |
 | results | `GET` | `/api/v1/results/compare` | Side-by-side comparison; flags hardware/dataset/task differences |
 | results | `GET` | `/api/v1/results/{result_id}` | Full result |
+| results | `GET` | `/api/v1/results/{result_id}/predictions` | CSV file of a `predict` job (404 for other kinds) |
 | results | `GET` | `/api/v1/results/{result_id}/report` | Export report (json / markdown / html) |
 | system | `GET` | `/api/v1/system/health` | Liveness + DB connectivity |
 | system | `GET` | `/api/v1/system/info` | Version, mode, limits, frameworks |
@@ -95,15 +96,17 @@ POST /experiments/{id}/resume     continue a cancelled or failed run from its la
 | system | `GET` | `/api/v1/hardware` | Detected hardware (accelerators verified by allocation) |
 | system | `GET` | `/api/v1/hardware/live` | Current CPU / memory utilisation |
 | system | `GET` | `/api/v1/metrics` | Metric registry (`task` filter) |
-| system | `GET` | `/api/v1/advisor/recommend` | Meta-learning recommendation, or `insufficient_data` |
-| system | `GET` | `/api/v1/advisor/tradeoff` | Predicted accuracy / latency / memory / training time per candidate with 90% intervals, plus a budgeted pick (`latency_budget_ms`, `memory_budget_mb`, `risk`). Uses this device's measurements; 422 `unsupported` if there are fewer than five datasets (docs/problem-statement.md §9–10) |
+| advisor | `GET` | `/api/v1/advisor/recommend` | Meta-learning recommendation, or `insufficient_data` |
+| advisor | `GET` | `/api/v1/advisor/tradeoff` | Predicted accuracy / latency / memory / training time per candidate with 90% intervals, plus a budgeted pick (`latency_budget_ms`, `memory_budget_mb`, `risk`). Uses this device's measurements; 422 `unsupported` if there are fewer than five datasets (docs/problem-statement.md §9–10) |
+| advisor | `POST` | `/api/v1/advisor/checks` | `{dataset_version_id, models}`: store the predictions, then train those models to check them. These jobs run alone |
+| advisor | `GET` | `/api/v1/advisor/checks` | Predicted and measured values, and how many measurements fell inside the interval |
 
 ## Job event types (SSE `event:` names and `/events` `type`)
 
 | Type | Payload |
 |---|---|
 | `status` | `{state}` |
-| `progress` | `{stage: data/fit/train/evaluate/benchmark, fraction, message}` |
+| `progress` | `{stage: data/fit/train/evaluate/cross-validate/benchmark/predict, fraction, message}` |
 | `epoch` | `{epoch, loss_name, train_loss, val_loss?, best, epochs_total}` |
 | `metric` | `{name, status, value, reason, higher_is_better}` |
 | `resource` | `{stage: feasibility|sample, rss_bytes, cpu_percent, ...}` |

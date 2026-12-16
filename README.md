@@ -9,8 +9,10 @@ Give it a dataset. It predicts how accurate, how fast, how large and how slow to
 
 ## What you can do with it
 
-- **Predict before training.** The Advisor ranks nine scikit-learn classifiers by accuracy, latency, memory and training time, with 90% intervals, and picks one that fits your budget, or says that none does. [How well it works, and where it does not](docs/problem-statement.md#10-results-protocol-v2-2026-12-01).
+- **Predict before training.** The Advisor ranks common classifiers (scikit-learn, XGBoost, LightGBM) by accuracy, latency, memory and training time, with 90% intervals, and picks one that fits your budget, or says that none does. [How well it works, and where it does not](docs/problem-statement.md#10-results-protocol-v2-2026-12-01).
+- **Check the prediction.** One click trains the models you choose and shows what was predicted next to what was measured.
 - **Train and evaluate** with seeded splits, cross-validation, early stopping, and checkpoints to resume from.
+- **Use your model:** predict on new rows and download them as a CSV file, or download the model itself.
 - **Benchmark inference:** latency percentiles, throughput, memory, model size and load time, each marked as measured, estimated or unavailable.
 - **Compare and reproduce.** You are warned when hardware, data or splits differ. Every result stores its seed, settings, data fingerprint, package versions and hardware, and can be re-run with one click.
 
@@ -97,10 +99,10 @@ Open <http://localhost:8765> and log in with any user name and that password.
 
 ### Setting up the Advisor
 
-Speed and memory depend on the computer, so the Advisor needs measurements from *yours*. This trains nine models on 72 public datasets and takes several hours. You can stop and continue it, and the Advisor starts working after five datasets.
+Speed and memory depend on the computer, so the Advisor needs measurements from *yours*. This trains eleven models on 72 public datasets and takes several hours. You can stop and continue it, and the Advisor starts working after five datasets. Turn off low power mode first, and leave the computer alone while it runs.
 
 ```bash
-pip install -e ".[collect]"
+pip install -e ".[boosting,collect]"
 python scripts/fetch_openml_cc18.py
 python scripts/collect_meta.py --out ~/.mpa/meta_runs
 ```

@@ -452,6 +452,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/results/{result_id}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the CSV file of a predict job */
+        get: operations["predictions_api_v1_results__result_id__predictions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/results/{result_id}/report": {
         parameters: {
             query?: never;
@@ -463,6 +480,69 @@ export interface paths {
         get: operations["report_api_v1_results__result_id__report_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meta-learning recommendation from experiment history */
+        get: operations["advisor_recommend_api_v1_advisor_recommend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/tradeoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Predicted accuracy, latency, memory and training time per candidate model, with a budgeted pick
+         * @description docs/problem-statement.md protocol v2, trained on this device's measurements. Nothing is trained on the
+         *     dataset itself: predictions come from its meta-features only.
+         */
+        get: operations["advisor_tradeoff_api_v1_advisor_tradeoff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Predictions next to what was then measured
+         * @description Values are in base units: fractions, seconds and bytes.
+         */
+        get: operations["list_checks_api_v1_advisor_checks_get"];
+        put?: never;
+        /**
+         * Train models for real to check their predictions
+         * @description The prediction is stored with the experiment *before* it runs, and is never recomputed. The run uses the
+         *     measuring protocol of the predictor's own data, alone on the machine.
+         */
+        post: operations["create_checks_api_v1_advisor_checks_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -571,44 +651,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/advisor/recommend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Meta-learning recommendation from experiment history */
-        get: operations["advisor_recommend_api_v1_advisor_recommend_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/advisor/tradeoff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Predicted accuracy, latency, memory and training time per candidate model, with a budgeted pick
-         * @description docs/problem-statement.md protocol v2, trained on this device's measurements. Nothing is trained on the
-         *     dataset itself: predictions come from its meta-features only.
-         */
-        get: operations["advisor_tradeoff_api_v1_advisor_tradeoff_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -680,6 +722,16 @@ export interface components {
              * @default false
              */
             trusted: boolean;
+        };
+        /** CheckRequest */
+        CheckRequest: {
+            /** Dataset Version Id */
+            dataset_version_id: string;
+            /**
+             * Models
+             * @description Candidate names from /advisor/tradeoff
+             */
+            models: string[];
         };
         /** DatasetOut */
         DatasetOut: {
@@ -897,7 +949,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "train" | "evaluate" | "benchmark";
+        JobKind: "train" | "evaluate" | "benchmark" | "predict";
         /** JobOut */
         JobOut: {
             /** Id */
@@ -2228,6 +2280,37 @@ export interface operations {
             };
         };
     };
+    predictions_api_v1_results__result_id__predictions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     report_api_v1_results__result_id__report_get: {
         parameters: {
             query?: {
@@ -2248,6 +2331,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_recommend_api_v1_advisor_recommend_get: {
+        parameters: {
+            query: {
+                dataset_version_id: string;
+                task?: components["schemas"]["Task"];
+                metric?: string | null;
+                min_datasets?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_tradeoff_api_v1_advisor_tradeoff_get: {
+        parameters: {
+            query: {
+                dataset_version_id: string;
+                latency_budget_ms?: number | null;
+                memory_budget_mb?: number | null;
+                risk?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_checks_api_v1_advisor_checks_get: {
+        parameters: {
+            query?: {
+                dataset_version_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_checks_api_v1_advisor_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Validation Error */
@@ -2402,78 +2625,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    advisor_recommend_api_v1_advisor_recommend_get: {
-        parameters: {
-            query: {
-                dataset_version_id: string;
-                task?: components["schemas"]["Task"];
-                metric?: string | null;
-                min_datasets?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    advisor_tradeoff_api_v1_advisor_tradeoff_get: {
-        parameters: {
-            query: {
-                dataset_version_id: string;
-                latency_budget_ms?: number | null;
-                memory_budget_mb?: number | null;
-                risk?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */

@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from mpa.api.db import DatasetVersion, Experiment, Result
-from mpa.api.deps import get_session
+from mpa.api.deps import get_session, get_settings_dep
 from mpa.api.errors import ApiError, not_found
 from mpa.api.schemas import Page, ResultOut
+from mpa.engine.jobs.runner import PREDICTIONS_FILE
+from mpa.settings import Settings
 
 router = APIRouter(prefix="/results", tags=["results"])
 
@@ -63,6 +66,7 @@ def summarize(r: Result) -> dict[str, Any]:
         "hardware_key": r.hardware_key,
         "hardware": (r.environment or {}).get("hardware"),
         "device": (r.environment or {}).get("device"),
+        "low_power_mode": (r.environment or {}).get("low_power_mode"),
         "seed": exp.seed,
         "created_at": r.created_at.isoformat(),
     }
@@ -114,6 +118,8 @@ def compare(
             "Results were measured on different hardware; timing, latency and memory are not directly "
             "comparable."
         )
+    if len({r["low_power_mode"] for r in rows} - {None}) > 1:
+        warnings.append("Some results were measured in low power mode, which makes timing values slower.")
     if len({r["dataset_fingerprint"] for r in rows}) > 1:
         warnings.append(
             "Results use different datasets (or dataset versions); quality metrics are not directly "
@@ -197,6 +203,20 @@ def markdown_report(r: Result) -> str:
         lines += ["", "## Notes", ""] + [f"- {n}" for n in r.notes]
     lines += ["", "## Reproduce", "", "```json", json.dumps(env.get("config", {}), indent=2), "```", ""]
     return "\n".join(lines)
+
+
+@router.get("/{result_id}/predictions", summary="Download the CSV file of a predict job")
+def predictions(
+    result_id: str,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> FileResponse:
+    r = _get(session, result_id)
+    path = settings.jobs_dir / r.job_id / PREDICTIONS_FILE
+    if not path.is_file():
+        raise not_found("Predictions of result", result_id)
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", r.experiment.name)
+    return FileResponse(path, media_type="text/csv", filename=f"{stem}-predictions.csv")
 
 
 @router.get("/{result_id}/report", summary="Export a report (json | markdown | html)")

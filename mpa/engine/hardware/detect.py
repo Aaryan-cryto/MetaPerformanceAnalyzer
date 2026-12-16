@@ -149,6 +149,23 @@ def _torch_accelerators() -> list[Accelerator]:
     return accs
 
 
+def low_power_mode() -> bool | None:
+    """Whether the system is slowing the processor to save energy; None where that cannot be read.
+
+    Re-measured latencies were about 1.4 times longer in it (docs/problem-statement.md §11): not comparable."""
+    if platform.system() == "Darwin":
+        for line in (_run(["pmset", "-g"]) or "").splitlines():
+            key, _, value = line.strip().partition(" ")
+            if key in ("powermode", "lowpowermode"):  # powermode: 0 automatic, 1 low, 2 high
+                return value.strip() == "1"
+    if platform.system() == "Linux":
+        with contextlib.suppress(OSError):
+            return (
+                Path("/sys/firmware/acpi/platform_profile").read_text(encoding="utf-8").strip() == "low-power"
+            )
+    return None
+
+
 def detect(storage_path: Path | None = None, probe_accelerators: bool = True) -> HardwareProfile:
     vm = psutil.virtual_memory()
     disk = None

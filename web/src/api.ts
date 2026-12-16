@@ -101,6 +101,7 @@ export interface TradeoffCandidate {
 export interface Tradeoff {
   device: string;
   measurements: { rows: number; datasets: number; status_counts: Record<string, number> };
+  low_power_mode: boolean | null;
   interval_coverage: number;
   risk: number;
   margin_lambda: number;
@@ -108,6 +109,22 @@ export interface Tradeoff {
   abstained: boolean;
   candidates: TradeoffCandidate[];
   notes: string[];
+}
+
+/** Base units: fractions, seconds and bytes. */
+export interface Check {
+  experiment_id: string;
+  job_id: string;
+  result_id: string | null;
+  status: string;
+  model: string;
+  dataset: string;
+  predicted: Record<string, { pred: number; lo: number; hi: number }>;
+  measured: Record<string, number | null>;
+}
+export interface Checks {
+  checks: Check[];
+  inside_interval: Record<string, { inside: number; of: number }>;
 }
 
 export class ApiError extends Error {

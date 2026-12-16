@@ -22,7 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import mpa
 from mpa.api.db import make_engine, make_session_factory
 from mpa.api.errors import ApiError, install_error_handlers, problem
-from mpa.api.routers import datasets, experiments, jobs, models, results, system
+from mpa.api.routers import advisor, datasets, experiments, jobs, models, results, system
 from mpa.api.scheduler import Scheduler
 from mpa.migrations import upgrade
 from mpa.settings import Mode, Settings, get_settings
@@ -167,8 +167,8 @@ def create_app(
 
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False)
     install_error_handlers(app)
-    for r in (models.router, datasets.router, experiments.router, jobs.router, results.router, system.router):
-        app.include_router(r, prefix=API_PREFIX)
+    for module in (models, datasets, experiments, jobs, results, advisor, system):
+        app.include_router(module.router, prefix=API_PREFIX)
 
     if static_dir is not None and (static_dir / "index.html").exists():
         index = static_dir / "index.html"

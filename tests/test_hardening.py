@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import itertools
 import json
 import os
 import shutil
@@ -428,3 +430,85 @@ def test_tradeoff_needs_enough_measured_datasets(
     path.write_text("\n".join(x for x in lines if json.loads(x)["dataset_id"] == first))
     r = client.get(f"{A}/advisor/tradeoff", params={"dataset_version_id": ds["versions"][0]["id"]})
     assert r.status_code == 422 and "at least 5" in r.json()["detail"]
+
+
+def test_checks_store_the_prediction_first_and_run_alone(
+    client: TestClient, ds: dict[str, Any], settings: Settings
+) -> None:
+    from mpa.engine.advisor.tradeoff import TARGETS, runs_filename
+    from mpa.engine.env import build_manifest, hardware_key
+
+    path = settings.home / "meta_runs" / runs_filename(hardware_key(build_manifest(0, {}, None)))
+    path.parent.mkdir()
+    shutil.copy(Path(__file__).parent / "fixtures/meta_runs_cc18_small.jsonl", path)
+    dv = ds["versions"][0]["id"]
+    assert (
+        client.post(f"{A}/advisor/checks", json={"dataset_version_id": dv, "models": ["Nope"]}).status_code
+        == 422
+    )
+    names = ["LogisticRegression", "GaussianNB"]
+    r = client.post(f"{A}/advisor/checks", json={"dataset_version_id": dv, "models": names})
+    assert r.status_code == 201, r.text
+    other = create_experiment(
+        client,
+        name="other",
+        model_id=create_model(client, "dt", "DecisionTreeClassifier")["id"],
+        dataset_version_id=dv,
+    )
+    before = client.get(f"{A}/advisor/checks", params={"dataset_version_id": dv}).json()["checks"]
+    assert len(before) == 2 and set(before[0]["predicted"]) == set(TARGETS)
+    for job in [c["job_id"] for c in r.json()] + [other["jobs"][0]["id"]]:
+        assert wait_job(client, job)["status"] == "succeeded"
+    spans = [client.get(f"{A}/jobs/{c['job_id']}").json() for c in r.json()]
+    spans.append(client.get(f"{A}/jobs/{other['jobs'][0]['id']}").json())
+    for a, b in itertools.pairwise(spans):  # one at a time, although the limit is two
+        assert a["finished_at"] <= b["started_at"]
+    after = client.get(f"{A}/advisor/checks").json()
+    assert [c["predicted"] for c in after["checks"]] == [c["predicted"] for c in before]
+    assert all(v > 0 for c in after["checks"] for v in c["measured"].values())
+    assert after["inside_interval"]["bal_acc"]["of"] == 2
+    again = client.post(f"{A}/advisor/checks", json={"dataset_version_id": dv, "models": names[:1]}).json()
+    wait_job(client, again[0]["job_id"])
+    assert client.get(f"{A}/models", params={"q": "(defaults)"}).json()["total"] == 2  # the model is reused
+
+
+# ------------------------------------------------------------------ predicting on new data
+@pytest.mark.parametrize("framework", ["sklearn", "pytorch"])
+def test_predict_on_new_rows(client: TestClient, framework: str, iris_df: pd.DataFrame) -> None:
+    if framework == "pytorch":
+        pytest.importorskip("torch")
+    dv = upload_dataset(client, "iris", iris_df)["versions"][0]["id"]
+    estimator = "LogisticRegression" if framework == "sklearn" else "TorchMLPClassifier"
+    m = create_model(client, "m", estimator)
+    body = {"model_id": m["id"], "device": "cpu"}
+    early = client.post(
+        f"{A}/experiments", json={**body, "name": "p", "kind": "predict", "dataset_version_id": dv}
+    )
+    assert early.status_code == 422  # nothing trained yet
+    t = create_experiment(client, name="t", **body, dataset_version_id=dv)
+    assert wait_job(client, t["jobs"][0]["id"])["status"] == "succeeded"
+
+    new = (
+        iris_df.drop(columns="target").iloc[[140, 0]].assign(prediction="mine", note="a, b")
+    )  # two rows, no target
+    new_dv = upload_dataset(client, "new", new, target=None)["versions"][0]["id"]
+    p = create_experiment(client, name="new rows", kind="predict", **body, dataset_version_id=new_dv)
+    j = wait_job(client, p["jobs"][0]["id"])
+    assert j["status"] == "succeeded", j
+    res = result_for(client, p["id"])
+    r = client.get(f"{A}/results/{res['id']}/predictions")
+    assert "new_rows-predictions.csv" in r.headers["content-disposition"]
+    got = pd.read_csv(io.StringIO(r.text))
+    assert list(got["prediction_"]) == ["virginica", "setosa"]
+    assert list(got["prediction"]) == ["mine"] * 2 and list(got["note"]) == ["a, b"] * 2
+    assert np.allclose(
+        got[[f"probability_{c}" for c in ("setosa", "versicolor", "virginica")]].sum(axis=1), 1
+    )
+    assert res["data_info"]["preview"]["columns"] == list(got.columns)
+    assert client.get(f"{A}/results/{result_for(client, t['id'])['id']}/predictions").status_code == 404
+    assert client.get(f"{A}/results/summaries").status_code == 200
+
+    bad_dv = upload_dataset(client, "bad", new.iloc[:, 1:], target=None)["versions"][0]["id"]
+    bad = create_experiment(client, name="b", kind="predict", **body, dataset_version_id=bad_dv)
+    j = wait_job(client, bad["jobs"][0]["id"])
+    assert j["status"] == "failed" and "lacks" in j["error_message"], j

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import mpa
-from mpa.engine.hardware.detect import detect
+from mpa.engine.hardware.detect import detect, low_power_mode
 
 TRACKED_PACKAGES = (
     "numpy",
@@ -97,6 +97,7 @@ def build_manifest(
                 "gpu_cores",
             )
         },
+        "low_power_mode": low_power_mode(),
         "packages": package_versions(),
         "seed": seed,
         "config": config,

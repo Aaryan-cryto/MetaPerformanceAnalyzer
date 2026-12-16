@@ -181,3 +181,27 @@ Realized violations stayed below ε in all three settings.
 3. **Met.** Coverage is 0.890–0.940.
 
 Still open: absolute accuracy prediction, seeds, other devices.
+
+## 11. More candidates: XGBoost and LightGBM — registered 2026-12-16, not yet measured
+
+Gradient boosting libraries are a common first choice for tables, and the Advisor could not recommend them. `scripts/collect_meta.py` now also measures `XGBClassifier` and `LGBMClassifier` with their default settings. Protocol, folds, seed and decision rule stay as in v2 (§9); only the candidate set grows from 9 to 11.
+
+**Condition for measuring.** The new rows are added to rows measured on 2026-12-01, so the machine must behave as it did then. Before collecting, `scripts/collect_meta.py --check` measures 24 known rows (LogisticRegression and HistGradientBoosting on the 12 smallest datasets) again. The median absolute difference in lat1 must be at most 0.05 log10 (the retest noise in §8 was 0.017, p90 0.050).
+
+**First attempt, 2026-12-16: condition not met, nothing collected.** The laptop was in macOS low power mode, with other programs running.
+
+| Target | signed median (log10) | median absolute | p90 |
+|---|---|---|---|
+| lat1 | +0.141 | 0.181 | 0.209 |
+| lat256 | +0.148 | 0.183 | 0.214 |
+| mem | +0.006 | 0.009 | 0.030 |
+| train | −0.007 | 0.053 | 0.178 |
+
+Balanced accuracy was identical in all 24 runs. Latency was about 1.4 times longer, which is more than the predictor's own error (0.082). Low power mode is the likely main cause, but it was not separated from the other load. The script now refuses to run in that mode, and the Advisor warns about it.
+
+**Success criteria (decided now), on all 11 candidates:**
+1. Within-dataset ρ for bal_acc, and MAE for the four cost targets, beat B1.
+2. Coverage is within 0.85–0.95 for every target.
+3. The risk-controlled policy has a violation rate ≤ 0.10 and an abstain rate ≤ 0.30.
+
+The gain in the best reachable accuracy (best feasible model among 11 against 9) will be reported whatever it is.

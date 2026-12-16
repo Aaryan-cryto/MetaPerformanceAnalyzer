@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -16,14 +17,14 @@ from mpa.engine.adapters.base import DeviceKind, ModelAdapter, ModelHandle, Mode
 from mpa.engine.adapters.registry import get_adapter
 from mpa.engine.benchmark.runner import run_benchmark
 from mpa.engine.data.loaders import detect_format, frame_fingerprint, load_table
-from mpa.engine.data.split import make_folds, make_split
+from mpa.engine.data.split import SplitIndices, make_folds, make_split
 from mpa.engine.env import build_manifest
 from mpa.engine.evaluation.metrics import EvalInputs, evaluate
 from mpa.engine.hardware.guard import check_feasibility
 from mpa.engine.jobs.events import to_jsonable
 from mpa.engine.jobs.spec import DevicePref, JobKind, JobSpec
 from mpa.engine.training.trainer import run_training
-from mpa.engine.types import ConfigError, DatasetError, Task, UnsupportedError
+from mpa.engine.types import Cancelled, ConfigError, DatasetError, Task, UnsupportedError
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,8 @@ Emit = Callable[[str, dict[str, Any]], None]
 # feasibility check (labelled "estimated").
 _EXPANSION = {"parquet": 8.0, "excel": 6.0}
 _TRAIN_METRIC_MAX_ROWS = 10_000
+_PREDICT_CHUNK = 10_000
+PREDICTIONS_FILE = "predictions.csv"
 
 
 def select_device(adapter: ModelAdapter, spec: ModelSpec, pref: DevicePref) -> dict[str, Any]:
@@ -64,6 +67,9 @@ def _prepare_frame(spec: JobSpec, emit: Emit) -> tuple[pd.DataFrame, np.ndarray 
     if spec.dataset.fingerprint and spec.dataset.fingerprint != fp:
         raise DatasetError("Dataset content changed since it was registered (fingerprint mismatch).")
     info: dict[str, Any] = {"rows_loaded": len(df), "fingerprint": fp, "format": fmt}
+    if spec.kind == JobKind.PREDICT:  # every row, in order; a target column, if any, is just another column
+        info["n_rows"], info["n_features"] = df.shape
+        return df, None, info
     target = spec.dataset.target
     if spec.task != Task.CLUSTERING:
         if not target:
@@ -186,6 +192,46 @@ def _cross_validate(
     }
 
 
+def _predict_to_csv(
+    adapter: ModelAdapter,
+    handle: ModelHandle,
+    X: pd.DataFrame,
+    path: Path,
+    emit: Emit,
+    should_stop: Callable[[], bool],
+) -> dict[str, Any]:
+    """Write every input row with its prediction (and class probabilities); return the first rows."""
+
+    def new(name: str) -> str:  # never overwrite a column of the input
+        while name in X.columns:
+            name += "_"
+        return name
+
+    preview: dict[str, Any] = {}
+    for start in range(0, len(X), _PREDICT_CHUNK):
+        if should_stop():
+            raise Cancelled("Cancelled during prediction.")
+        part = X.iloc[start : start + _PREDICT_CHUNK]
+        columns = {new("prediction"): adapter.predict(handle, part)}
+        proba = adapter.predict_proba(handle, part) if handle.spec.task == Task.CLASSIFICATION else None
+        if proba is not None:
+            for label, p in zip(adapter.classes(handle) or [], proba.T, strict=True):
+                columns[new(f"probability_{label}")] = p
+        out = pd.concat([part, pd.DataFrame(columns, index=part.index)], axis=1)
+        out.to_csv(path, index=False, mode="a" if start else "w", header=not start, encoding="utf-8")
+        if not start:
+            head = out.head(20).astype(object)
+            preview = {
+                "columns": list(out.columns),
+                "rows": head.where(head.notna(), None).to_numpy().tolist(),
+            }
+        done = min(len(X), start + _PREDICT_CHUNK)
+        emit(
+            "progress", {"stage": "predict", "fraction": done / len(X), "message": f"{done} of {len(X)} rows"}
+        )
+    return preview
+
+
 def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda: False) -> dict[str, Any]:
     t_job = time.perf_counter()
     spec.output_dir.mkdir(parents=True, exist_ok=True)
@@ -198,9 +244,13 @@ def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda:
 
     emit("progress", {"stage": "data", "fraction": 0.0, "message": "Loading dataset"})
     X, y, data_info = _prepare_frame(spec, emit)
-    strat = y if spec.task == Task.CLASSIFICATION else None
-    split = make_split(len(X), spec.split, spec.seed, strat)
-    data_info["split"] = split.sizes()
+    if spec.kind == JobKind.PREDICT:
+        everything, none = np.arange(len(X)), np.array([], dtype=int)
+        split = SplitIndices(train=none, val=none, test=everything)
+    else:
+        strat = y if spec.task == Task.CLASSIFICATION else None
+        split = make_split(len(X), spec.split, spec.seed, strat)
+        data_info["split"] = split.sizes()
     emit("progress", {"stage": "data", "fraction": 1.0, "message": f"Split {split.sizes()}"})
 
     def sub(idx: np.ndarray) -> tuple[pd.DataFrame, np.ndarray | None]:
@@ -258,7 +308,7 @@ def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda:
         emit("artifact", {"name": "model", "path": str(model_path), "bytes": model_path.stat().st_size})
     else:
         if spec.model.artifact_path is None:
-            raise ConfigError("evaluate/benchmark jobs need a model artifact.")
+            raise ConfigError(f"{spec.kind.value} jobs need a model artifact.")
         t0 = time.perf_counter()
         handle = adapter.load(spec.model.artifact_path, mspec, trust=spec.model.trusted)
         handle.info["trusted"] = spec.model.trusted
@@ -312,7 +362,13 @@ def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda:
         )
         timing["cross_validate_wall_s"] = time.perf_counter() - t0
 
-    if spec.benchmark.enabled:
+    if spec.kind == JobKind.PREDICT:
+        t0 = time.perf_counter()
+        path = spec.output_dir / PREDICTIONS_FILE
+        data_info["preview"] = _predict_to_csv(adapter, handle, X, path, emit, should_stop)
+        result["artifacts"]["predictions"] = str(path)
+        timing["predict_wall_s"] = time.perf_counter() - t0
+    elif spec.benchmark.enabled:
         emit("progress", {"stage": "benchmark", "fraction": 0.0, "message": "Benchmarking inference"})
         bench_X = X_te if len(X_te) else X_tr
         result["benchmark"] = run_benchmark(

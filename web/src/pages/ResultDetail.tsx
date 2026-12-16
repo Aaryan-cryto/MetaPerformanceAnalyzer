@@ -96,6 +96,7 @@ export default function ResultDetail() {
   const env = r.environment as Record<string, any>;
   const bench = r.benchmark as Record<string, any> | null;
   const history = ((r.training as Record<string, any> | null)?.history ?? []) as { epoch: number; train_loss: number; val_loss?: number | null; loss_name: string }[];
+  const predictions = r.data_info.preview as { columns: string[]; rows: unknown[][] } | undefined;
   const scalarMetrics = Object.entries(r.metrics).filter(([, v]) => typeof (v as V).value !== "object" || (v as V).value === null);
   const cv = (r.training as Record<string, any> | null)?.cross_validation as { folds: number; metrics: Record<string, { mean: number; std: number }> } | undefined;
   const device = env.device as { requested?: string; used?: string; verified?: boolean; fallback_from?: string; note?: string } | undefined;
@@ -146,7 +147,42 @@ export default function ResultDetail() {
           </ul>
         </div>
       )}
+      {predictions && (
+        <Card
+          title="Predictions"
+          actions={
+            <a className="button primary" href={`${API}/results/${r.id}/predictions`} download>
+              Download CSV
+            </a>
+          }
+        >
+          <div className="table-wrap nowrap">
+            <table>
+              <thead>
+                <tr>
+                  {predictions.columns.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {predictions.rows.map((row, i) => (
+                  <tr key={i}>
+                    {row.map((v, j) => (
+                      <td key={j}>{v === null ? <span className="muted">null</span> : typeof v === "number" ? fmtNum(v, 4) : String(v)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted">
+            First {predictions.rows.length} of {Number(r.data_info.n_rows).toLocaleString()} rows.
+          </p>
+        </Card>
+      )}
       <div className="grid grid-2">
+        {!predictions && (
         <Card title="Metrics">
           <div className="table-wrap">
             <table>
@@ -177,6 +213,7 @@ export default function ResultDetail() {
             </table>
           </div>
         </Card>
+        )}
         <Card title="Timing and resources">
           <KV
             rows={[
