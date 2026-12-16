@@ -128,7 +128,7 @@ def test_dataset_upload_profile_preview_versions(client: TestClient, mixed_df: p
     [
         ("evil.exe", b"MZ....", 415, "unsupported_media_type"),
         ("empty.csv", b"", 422, "empty_file"),
-        ("bad.parquet", b"definitely not parquet", 422, "dataset_error"),
+        ("bad.xlsx", b"definitely not a workbook", 422, "dataset_error"),
         ("bin.csv", b"\x00\x00\x00", 422, "dataset_error"),
     ],
 )

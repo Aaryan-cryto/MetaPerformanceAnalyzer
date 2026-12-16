@@ -5,7 +5,7 @@ MetaPerformanceAnalyzer is a **single-server application for one person or one t
 ## On your own computer
 
 ```bash
-pip install -e ".[boosting]"
+pip install -e ".[boosting]"      # see the README for Windows and PyTorch
 cd web && npm ci && npm run build && cd ..
 mpa serve --static web/dist
 ```
@@ -42,7 +42,7 @@ Give the server enough memory for `MPA_MAX_CONCURRENT_JOBS` × `MPA_JOB_MEMORY_L
 
 ## Settings
 
-Set these as environment variables or in a `.env` file. [.env.example](.env.example) lists them all.
+Set these as environment variables or in a `.env` file. [.env.example](../.env.example) lists them all.
 
 | Variable | Default | Meaning |
 |---|---|---|

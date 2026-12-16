@@ -16,12 +16,12 @@ cd web && npm ci && npx playwright install chromium && npm run build && cd ..
 
 | What | Command |
 |---|---|
-| Lint, format, types | `ruff check mpa tests main.py && ruff format --check mpa tests main.py && mypy` |
+| Lint, format, types | `ruff check mpa tests scripts && ruff format --check mpa tests scripts && mypy` |
 | Python tests (about 3 minutes) | `pytest -q` |
 | Web types and build | `cd web && npm run build` |
 | Browser and accessibility tests | `cd web && npm run test:e2e` (after a build, with the venv active) |
 
-CI runs all of these on Linux and macOS, the Python tests on Windows, and the API tests on Postgres.
+CI runs all of these, with the Python tests on Linux, macOS and Windows, on both x86-64 and ARM64 processors.
 
 ## Rules that keep results trustworthy
 

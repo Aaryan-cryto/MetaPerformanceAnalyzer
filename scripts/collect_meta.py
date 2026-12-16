@@ -1,4 +1,4 @@
-"""Collect the meta-dataset defined in PROBLEM_STATEMENT.md §4.
+"""Collect the meta-dataset defined in docs/problem-statement.md §4.
 
 One isolated worker process per (dataset, model), run strictly one at a time (parallel jobs would
 contaminate each other's timings). Appends one JSON line per job to <out>/<hardware>.jsonl and
@@ -83,13 +83,14 @@ def run_one(path: Path, target: str, model: str, workdir: Path) -> dict:
         "memory_limit_mb": MEMORY_LIMIT_MB,
     }
     spec_path = workdir / "spec.json"
-    spec_path.write_text(json.dumps(spec))
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
     t0 = time.perf_counter()
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "mpa.engine.jobs.worker", str(spec_path)],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=TIMEOUT_S,
         )
     except subprocess.TimeoutExpired:
@@ -117,7 +118,7 @@ def main() -> None:
     args = ap.parse_args()
 
     data = Path(args.data)
-    manifest = json.loads((data / "manifest.json").read_text())
+    manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
     entries = sorted(manifest.items(), key=lambda kv: kv[1]["rows"] * kv[1]["columns"])  # small first
     if args.limit:
         entries = entries[: args.limit]
@@ -129,7 +130,10 @@ def main() -> None:
     out_file = out / runs_filename(hw_key)
     done = set()
     if out_file.exists():
-        done = {(r["dataset_id"], r["model"]) for r in map(json.loads, out_file.read_text().splitlines())}
+        done = {
+            (r["dataset_id"], r["model"])
+            for r in map(json.loads, out_file.read_text(encoding="utf-8").splitlines())
+        }
 
     total = len(entries) * len(MODELS)
     i = 0
@@ -156,7 +160,7 @@ def main() -> None:
                 "hardware": env["hardware"],
                 **res,
             }
-            with out_file.open("a") as fh:
+            with out_file.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(to_jsonable(row)) + "\n")
             print(
                 f"[{i}/{total}] {info['name']} {model}: {res['status']} "

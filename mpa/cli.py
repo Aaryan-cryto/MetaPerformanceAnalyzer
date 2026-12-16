@@ -37,10 +37,14 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 def _demo(args: argparse.Namespace) -> int:
-    from mpa.legacy_demo import main
+    try:
+        from mpa.demo.pipeline import main
+    except ImportError as exc:
+        print(f"The demo needs extra libraries ({exc}). Run: pip install '.[demo]'", file=sys.stderr)
+        return 2
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    main(Path(args.root))
+    main(Path(args.out))
     return 0
 
 
@@ -78,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--i-understand-this-exposes-my-machine", dest="i_understand", action="store_true")
     s.set_defaults(fn=_serve)
     d = sub.add_parser("demo", help="Run the original meta-learning demo pipeline")
-    d.add_argument("--root", default=".", help="Repository root containing configs/config.yaml")
+    d.add_argument("--out", default="mpa-demo", help="Folder for the demo's data and plots")
     d.set_defaults(fn=_demo)
     sub.add_parser("hardware", help="Print detected hardware as JSON").set_defaults(fn=_hardware)
     db = sub.add_parser("db", help="Database maintenance")

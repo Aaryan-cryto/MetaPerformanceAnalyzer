@@ -347,5 +347,5 @@ def run_job(spec: JobSpec, emit: Emit, should_stop: Callable[[], bool] = lambda:
         device,
     )
     adapter.release(handle)
-    (spec.output_dir / "result.json").write_text(json.dumps(to_jsonable(result), indent=2))
+    (spec.output_dir / "result.json").write_text(json.dumps(to_jsonable(result), indent=2), encoding="utf-8")
     return result

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-import signal
+import shutil
 import subprocess
 import sys
 import threading
@@ -149,6 +149,48 @@ def test_cancel_before_the_worker_is_registered(client: TestClient, ds: dict[str
         assert s.get(Job, e["jobs"][0]["id"]).cancel_requested
 
 
+def test_a_job_keeps_its_slot_until_its_end_is_recorded(
+    client: TestClient, ds: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slot used to be freed first, so for a moment more jobs than allowed were shown as running."""
+    sched = client.app.state.scheduler  # type: ignore[attr-defined]
+    real = sched._finish
+
+    def slow_finish(*args: Any) -> None:
+        time.sleep(1)
+        real(*args)
+
+    monkeypatch.setattr(sched, "_finish", slow_finish)
+    m = create_model(client, "lr", "LogisticRegression")
+    body = {"model_id": m["id"], "dataset_version_id": ds["versions"][0]["id"]}
+    jobs = [create_experiment(client, name=f"s{i}", **body)["jobs"][0]["id"] for i in range(3)]
+    seen = 0
+    while any(client.get(f"{A}/jobs/{j}").json()["status"] in ("queued", "running") for j in jobs):
+        seen = max(seen, client.get(f"{A}/jobs", params={"status": "running"}).json()["total"])
+        time.sleep(0.02)
+    assert seen == 2  # the limit in the test settings
+
+
+def test_jobs_finishing_together_get_different_model_versions(
+    client: TestClient, ds: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both used to pick the same version number; one job then failed although its training had worked.
+    Only Postgres shows it: SQLite lets one writer in at a time."""
+    real = shutil.copy2
+
+    def slow_copy(src: Any, dst: Any) -> Any:
+        time.sleep(1.5)  # keeps the first job between choosing its number and saving it
+        return real(src, dst)
+
+    monkeypatch.setattr("mpa.api.scheduler.shutil.copy2", slow_copy)
+    m = create_model(client, "lr", "LogisticRegression")
+    body = {"model_id": m["id"], "dataset_version_id": ds["versions"][0]["id"]}
+    exps = [create_experiment(client, name=f"p{i}", **body) for i in range(2)]
+    assert [wait_job(client, e["jobs"][0]["id"])["status"] for e in exps] == ["succeeded"] * 2
+    versions = client.get(f"{A}/models/{m['id']}").json()["versions"]
+    assert [v["version"] for v in versions] == [1, 2]
+
+
 def test_lost_event_does_not_leave_the_job_running(client: TestClient, ds: dict[str, Any]) -> None:
     sched = client.app.state.scheduler  # type: ignore[attr-defined]
     real = sched._store_event
@@ -164,7 +206,6 @@ def test_lost_event_does_not_leave_the_job_running(client: TestClient, ds: dict[
     assert wait_job(client, e["jobs"][0]["id"])["status"] == "succeeded"
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="uses SIGKILL")
 def test_workers_die_with_a_killed_server(tmp_path: Path, breast_cancer_df: pd.DataFrame) -> None:
     port = 18931
     env = {**os.environ, "MPA_HOME": str(tmp_path / "h"), "MPA_DATABASE_URL": ""}
@@ -191,12 +232,26 @@ def test_workers_die_with_a_killed_server(tmp_path: Path, breast_cancer_df: pd.D
             _wait_stage(c, e["jobs"][0]["id"], "train")
         workers = psutil.Process(srv.pid).children()
         assert workers
-        srv.send_signal(signal.SIGKILL)
+        srv.kill()
         _gone, alive = psutil.wait_procs(workers, timeout=10)
         assert not alive
     finally:
         srv.kill()
         srv.wait()
+
+
+def test_names_in_any_language(client: TestClient, iris_df: pd.DataFrame) -> None:
+    """Job files used the system's legacy encoding on Windows, which cannot hold these names."""
+    df = iris_df.rename(columns={"target": "種類", "sepal length (cm)": "длина — µm"})
+    df["種類"] = df["種類"].map({"setosa": "सेटोसा", "versicolor": "ß", "virginica": "バージニカ"})
+    dv = upload_dataset(client, "アイリス", df, target="種類")["versions"][0]["id"]
+    m = create_model(client, "модель", "LogisticRegression")
+    e = create_experiment(client, name="実験", model_id=m["id"], dataset_version_id=dv)
+    j = wait_job(client, e["jobs"][0]["id"])
+    assert j["status"] == "succeeded", j
+    r = result_for(client, e["id"])
+    assert set(r["metrics"]["confusion_matrix"]["value"]["labels"]) == {"सेटोसा", "ß", "バージニカ"}
+    assert "実験" in client.get(f"{A}/results/{r['id']}/report").text
 
 
 # ------------------------------------------------------------------ honest evaluation
@@ -287,7 +342,6 @@ def test_boosting_frameworks_end_to_end(
     client: TestClient, framework: str, breast_cancer_df: pd.DataFrame, diabetes_df: pd.DataFrame
 ) -> None:
     """Through the worker on purpose: fitting in this process could crash it (see boosting_adapter)."""
-    pytest.importorskip(framework)
     status = {f["framework"]: f for f in client.get(f"{A}/models/frameworks").json()}[framework]
     if not status["installed"]:
         pytest.skip(status["reason"])

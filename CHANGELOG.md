@@ -2,6 +2,14 @@
 
 ## [Unreleased] — 0.2.0
 
+### Platforms and layout
+- Windows, Linux and macOS are supported on x86-64 and ARM64, and CI tests each. Libraries with no build for a system are skipped by the installer.
+- Cancelling a job on Windows stops it cleanly; it used to be killed.
+- Names in any language work on Windows, and the processor is identified on Windows and ARM.
+- Documents moved to `docs/`, and the original demo to `mpa/demo`. `main.py`, `requirements.txt` and `configs/` are gone: use `mpa demo` and `pip install -e .`. The demo's plotting libraries are now an extra (`.[demo]`).
+- Text files with many non-English characters were sometimes rejected as "not valid UTF-8".
+- Two jobs of the same model that ended together could get the same version number on Postgres, and one failed.
+
 ### Added
 - Apache-2.0 licence.
 - XGBoost and LightGBM adapters (`pip install ".[boosting]"`).
@@ -9,7 +17,7 @@
 - `POST /experiments/{id}/resume`: continue a cancelled or failed run from its last checkpoint.
 - `GET /models/versions/{id}/download`, and upload of PyTorch `.zip` models.
 - Access token (`MPA_API_TOKEN`) for hosted mode and non-local addresses.
-- Dockerfile, `compose.yaml`, DEPLOYMENT_GUIDE.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, issue templates.
+- Dockerfile, `compose.yaml`, docs/deployment.md, CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md, issue templates.
 - Browser tests (Playwright) with accessibility checks. CI also covers Postgres, PyTorch and Docker.
 - Web app: cross-validation, checkpoint, resume, delete-experiment and model-download controls.
 
@@ -51,7 +59,7 @@
   - supports early stopping, checkpoints and resume;
   - saves to a safe zip format.
 - Jobs record the device actually used (`device.used`, `device.verified`, `fallback_from`). Adapters declare their own artifact type.
-- PROBLEM_STATEMENT.md: precise problem, protocol and pre-registered success criteria.
+- docs/problem-statement.md: precise problem, protocol and pre-registered success criteria.
 - `scripts/collect_meta.py`: sequential, resumable meta-dataset collection over OpenML-CC18 (one worker process per dataset × model).
 - `mpa/engine/advisor/tradeoff.py`: quality/latency/memory/train-time predictor with split-conformal intervals, budgeted recommendation, Pareto filter, and the grouped-CV evaluation.
 - Installable `mpa` package (`pyproject.toml`) with the `mpa` CLI (`serve`, `demo`, `hardware`, `db upgrade`, `run-spec`).
@@ -85,7 +93,7 @@
 - Training time included saving a checkpoint (and importing the serialisation library) inside the timed section (~0.3 s on every job); native fits no longer checkpoint inside `fit`.
 - Job memory measurements included lazily imported I/O libraries (~26 MB); the worker now loads them before taking its memory baseline.
 
-B1–B14 from PROJECT_AUDIT.md §14, including:
+B1–B14 from docs/history/project-audit.md §14, including:
 - imputation silently doing nothing on pandas 3;
 - identical meta-learner predictions;
 - duplicate meta-dataset rows;

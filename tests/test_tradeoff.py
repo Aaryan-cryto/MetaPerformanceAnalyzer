@@ -1,4 +1,4 @@
-"""Trade-off predictor (PROBLEM_STATEMENT.md). The end-to-end test uses real measured rows
+"""Trade-off predictor (docs/problem-statement.md). The end-to-end test uses real measured rows
 (OpenML-CC18, collected by scripts/collect_meta.py) stored in tests/fixtures."""
 
 from __future__ import annotations

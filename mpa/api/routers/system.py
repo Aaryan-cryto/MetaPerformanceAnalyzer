@@ -219,7 +219,7 @@ def advisor_tradeoff(
     memory_budget_mb: float | None = Query(None, gt=0),
     risk: float = Query(0.1, gt=0, lt=1),
 ) -> dict[str, Any]:
-    """PROBLEM_STATEMENT.md protocol v2, trained on this device's measurements. Nothing is trained on the
+    """docs/problem-statement.md protocol v2, trained on this device's measurements. Nothing is trained on the
     dataset itself: predictions come from its meta-features only."""
     dv = session.get(DatasetVersion, dataset_version_id)
     if dv is None:
@@ -303,7 +303,7 @@ def advisor_tradeoff(
             "Budget check uses prediction + margin; the margin is calibrated so that about `risk` of picks "
             "exceeded a budget on held-out measured datasets (empirical, not guaranteed).",
             "Absolute accuracy is about as good as per-model medians; the ranking between models is better "
-            "(PROBLEM_STATEMENT.md §10).",
+            "(docs/problem-statement.md §10).",
             "Memory includes the loaded dataset.",
         ],
     }

@@ -15,12 +15,9 @@ dependencies = [
   "pandas>=2.1,<4",
   "scipy>=1.11,<2",
   "scikit-learn>=1.4,<2",
-  "matplotlib>=3.8,<4",
-  "seaborn>=0.13,<0.15",
-  "PyYAML>=6.0,<7",
   "psutil>=6.0,<8",
   "skops>=0.10,<1",
-  "pyarrow>=16,<30",
+  "pyarrow>=16,<30; sys_platform != 'win32' or platform_machine != 'ARM64'",
   "openpyxl>=3.1,<4",
   "pydantic>=2.7,<3",
   "pydantic-settings>=2.3,<3",
@@ -32,10 +29,23 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5", "httpx>=0.27", "ruff>=0.6", "mypy>=1.10", "types-PyYAML", "types-psutil"]
-torch = ["torch>=2.3"]
-boosting = ["xgboost>=2.1", "lightgbm>=4.5"]
-postgres = ["psycopg[binary]>=3.2"]
+dev = [
+  "metaperformanceanalyzer[demo]",
+  "pytest>=8",
+  "pytest-cov>=5",
+  "httpx>=0.27",
+  "ruff>=0.6",
+  "mypy>=1.10",
+  "types-PyYAML",
+  "types-psutil",
+]
+demo = ["matplotlib>=3.8,<4", "seaborn>=0.13,<0.15", "PyYAML>=6.0,<7"]
+# The markers skip a library where its authors publish no build, so one command installs everywhere.
+torch = [
+  "torch>=2.3; (sys_platform != 'darwin' or platform_machine != 'x86_64') and (sys_platform != 'win32' or platform_machine != 'ARM64')",
+]
+boosting = ["xgboost>=2.1", "lightgbm>=4.5; sys_platform != 'win32' or platform_machine != 'ARM64'"]
+postgres = ["psycopg[binary]>=3.2; sys_platform != 'win32' or platform_machine != 'ARM64'"]
 collect = ["openml>=0.15"]  # scripts/fetch_openml_cc18.py
 
 [project.urls]
@@ -49,7 +59,7 @@ mpa = "mpa.cli:main"
 include = ["mpa*"]
 
 [tool.setuptools.package-data]
-mpa = ["migrations/*.py", "migrations/versions/*.py", "migrations/*.mako", "alembic.ini"]
+mpa = ["demo/config.yaml", "migrations/*.py", "migrations/versions/*.py", "migrations/*.mako", "alembic.ini"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

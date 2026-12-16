@@ -1,47 +1,103 @@
 # MetaPerformanceAnalyzer
 
-**Problem we solve** ([PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)): for an unseen tabular dataset and a given device, predict each candidate model's quality, latency, memory and training time *before training it*, with calibrated intervals, and recommend the models that fit your latency/memory budget.
-
-The platform underneath trains, evaluates, benchmarks and compares models reproducibly; its measurements are the data the predictor learns from.
-
 [![CI](https://github.com/Aaryan-cryto/MetaPerformanceAnalyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/Aaryan-cryto/MetaPerformanceAnalyzer/actions/workflows/ci.yml)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+
+**Find out which machine-learning model suits your table of data and your computer, before you train any of them.**
+
+Give it a dataset. It predicts how accurate, how fast, how large and how slow to train each candidate model would be *on your machine*, and recommends one that fits your limits. Then train, test, benchmark and compare the real models in the same web app.
 
 ## What you can do with it
 
-- **Predict before training.** The Advisor ranks nine scikit-learn classifiers for your dataset by accuracy, latency, memory and training time, with 90% intervals, and picks one that fits your budget, or says that none does. [How well it works, and where it does not](PROBLEM_STATEMENT.md#10-results-protocol-v2-2026-12-01).
-- **Train and evaluate.** Models from scikit-learn (26), XGBoost, LightGBM and PyTorch (tabular networks, on CPU or the Apple GPU), with seeded splits, optional cross-validation, early stopping, and checkpoints to resume from.
-- **Benchmark inference.** Latency percentiles, throughput, memory, model size and load time, each marked as measured, estimated or unavailable.
-- **Compare and reproduce.** Side-by-side results with warnings when hardware, data or splits differ. Every result stores its seed, configuration, data fingerprint, package versions and hardware, and can be re-run with one click.
-- **Bring your own.** CSV, TSV, JSON, JSONL, Parquet and XLSX datasets; `.skops` and PyTorch models, checked without running any code in them.
+- **Predict before training.** The Advisor ranks nine scikit-learn classifiers by accuracy, latency, memory and training time, with 90% intervals, and picks one that fits your budget, or says that none does. [How well it works, and where it does not](docs/problem-statement.md#10-results-protocol-v2-2026-12-01).
+- **Train and evaluate** with seeded splits, cross-validation, early stopping, and checkpoints to resume from.
+- **Benchmark inference:** latency percentiles, throughput, memory, model size and load time, each marked as measured, estimated or unavailable.
+- **Compare and reproduce.** You are warned when hardware, data or splits differ. Every result stores its seed, settings, data fingerprint, package versions and hardware, and can be re-run with one click.
 
-It is a single-server tool for one person or one trusted team working with **tabular data**. It has no user accounts, and no image, text or time-series models. Supported on macOS and Linux; on Windows the tests run, but cancelling a job kills it instead of stopping it cleanly.
+## What it works on
+
+### Computers
+
+| System | Intel / AMD (x86-64) | ARM64 |
+|---|---|---|
+| **macOS** | ✅ Intel Macs, without PyTorch ¹ ² | ✅ Apple silicon (M1 and later) |
+| **Windows** | ✅ | ✅ without PyTorch, LightGBM and Parquet files ¹ |
+| **Linux** | ✅ | ✅ such as Raspberry Pi 5, AWS Graviton, Ampere |
+| **Docker** | ✅ | ✅ |
+
+Needs a 64-bit processor and Python 3.11 or newer. [CI](.github/workflows/ci.yml) runs the tests on every combination in this table.
+
+¹ The makers of these libraries publish no version for that system. The installer skips them and everything else works. On Windows ARM64 you can install the x86-64 version of Python instead to get all of them.
+
+² XGBoost and LightGBM need `libomp`, which Homebrew has to compile on Intel Macs; that can take an hour. Until it is there, the app lists the two as unavailable and everything else works. They are not covered by the tests on Intel Macs.
+
+### Graphics processors (PyTorch models only)
+
+| GPU | Status |
+|---|---|
+| Apple GPU (MPS) | ✅ Tested on an M4 Pro |
+| NVIDIA (CUDA) | Built in, not tested: no NVIDIA hardware was available. Install [PyTorch's CUDA build](https://pytorch.org/get-started/locally/) first. |
+| AMD, Intel | Not supported; models run on the processor |
+
+All other models run on the processor. `mpa hardware` shows what was detected.
+
+### Data and models
+
+| | Supported |
+|---|---|
+| **Data** | Tables: CSV, TSV, JSON, JSONL, Parquet, Excel (`.xlsx`) |
+| **Tasks** | Classification, regression, clustering |
+| **Models** | scikit-learn (26), XGBoost, LightGBM, PyTorch networks for tables |
+| **Your own trained models** | `.skops`, or PyTorch `.zip` files exported from this app; both are checked without running any code in them |
+| **Database** | SQLite (built in) or PostgreSQL |
+| **Browsers** | Tested in Chromium (Chrome, Edge) |
+
+It does not handle images, text or time series. It is made for one person or one trusted team, so there are no user accounts.
 
 ## Quick start
 
-Needs Python 3.11 or newer and Node 20 or newer.
+You need [Python](https://www.python.org/downloads/) 3.11+, [Node.js](https://nodejs.org) 20+ and Git.
+
+**macOS and Linux**
 
 ```bash
-git clone https://github.com/Aaryan-cryto/MetaPerformanceAnalyzer.git && cd MetaPerformanceAnalyzer
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[boosting]"                 # add ",torch" inside the brackets for PyTorch
+git clone https://github.com/Aaryan-cryto/MetaPerformanceAnalyzer.git
+cd MetaPerformanceAnalyzer
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[boosting,torch]"
 cd web && npm ci && npm run build && cd ..
-mpa serve --static web/dist                  # open http://127.0.0.1:8765
+mpa serve --static web/dist
 ```
 
-On macOS, XGBoost and LightGBM also need `brew install libomp`.
+On macOS, first run `brew install libomp`, which XGBoost and LightGBM need.
 
-With Docker instead:
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/Aaryan-cryto/MetaPerformanceAnalyzer.git
+cd MetaPerformanceAnalyzer
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[boosting,torch]"
+cd web; npm ci; npm run build; cd ..
+mpa serve --static web/dist
+```
+
+Open <http://127.0.0.1:8765>. Upload a dataset with a target column, register a model, and start an experiment. Leave out `torch` for a much smaller installation.
+
+**Docker**
 
 ```bash
-MPA_API_TOKEN=$(openssl rand -hex 24) && export MPA_API_TOKEN && echo "Password: $MPA_API_TOKEN"
-docker compose up -d --build                 # open http://localhost:8765, any user name
+export MPA_API_TOKEN=$(openssl rand -hex 24) && echo "Password: $MPA_API_TOKEN"
+docker compose up -d --build
 ```
 
-Then upload a dataset with a target column, register a model, and start an experiment. The API reference is at `/api/v1/docs`.
+Open <http://localhost:8765> and log in with any user name and that password.
 
 ### Setting up the Advisor
 
-Latency and memory depend on the machine, so the Advisor needs measurements from *yours*. This trains nine models on 72 public datasets and takes several hours. It can be stopped and continued, and the Advisor starts working after five datasets.
+Speed and memory depend on the computer, so the Advisor needs measurements from *yours*. This trains nine models on 72 public datasets and takes several hours. You can stop and continue it, and the Advisor starts working after five datasets.
 
 ```bash
 pip install -e ".[collect]"
@@ -49,30 +105,35 @@ python scripts/fetch_openml_cc18.py
 python scripts/collect_meta.py --out ~/.mpa/meta_runs
 ```
 
-### Other commands
+## What is where
 
-```bash
-mpa hardware         # detected hardware as JSON
-mpa demo             # the original meta-learning demo
+```text
+mpa/            The Python package
+  api/            Web server: routes, database, job scheduler
+  engine/         Training, evaluation, benchmarking, hardware detection, the Advisor
+  migrations/     Database migrations
+  demo/           The original meta-learning demo (pip install -e ".[demo]", then mpa demo)
+web/            The web app (React, TypeScript) and its browser tests
+scripts/        Download public datasets and measure this computer
+tests/          Python tests
+results/        Published evaluation results of the Advisor
+docs/           Documentation
 ```
 
-Data is stored in `~/.mpa` (change it with `MPA_HOME`). For web development, run `mpa serve` and `cd web && npm run dev`.
+Your data is stored outside the repository, in `~/.mpa` (change it with `MPA_HOME`).
 
 ## Documentation
 
-| Document | Contents |
+| Read this | To learn |
 |---|---|
-| [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) | What the Advisor predicts, how it was tested, results and limits |
-| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) | Docker, HTTPS, settings, backup and upgrades |
-| [PROJECT_AUDIT.md](PROJECT_AUDIT.md) | Audit of the original code (bugs B1–B14) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Engine / backend / web separation, adapters, worker protocol |
-| [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) | Remaining work with acceptance criteria |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | What is done, partial, pending or blocked |
-| [API_DOCUMENTATION.md](API_DOCUMENTATION.md) | REST/SSE conventions and endpoints |
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Tables and reproducibility record |
-| [MODEL_SUPPORT_MATRIX.md](MODEL_SUPPORT_MATRIX.md) | Frameworks, estimators, metrics |
-| [HARDWARE_COMPATIBILITY.md](HARDWARE_COMPATIBILITY.md) | Verified platforms and accelerators |
-| [TESTING_REPORT.md](TESTING_REPORT.md) | Latest test run and what it covers |
+| [Problem statement](docs/problem-statement.md) | What the Advisor predicts, how it was tested, its results and limits |
+| [Platforms and hardware](docs/platforms.md) | Details per system, GPU behaviour, memory limits |
+| [Models and metrics](docs/models-and-metrics.md) | Every model, its settings, and every metric |
+| [Deployment](docs/deployment.md) | Docker, HTTPS, settings, backup and upgrades |
+| [API](docs/api.md) | REST endpoints and live events (interactive version at `/api/v1/docs`) |
+| [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Testing](docs/testing.md) | How it is built and checked |
+| [History](docs/history) | The original audit, roadmap and status log |
+| [Changelog](CHANGELOG.md) | What changed |
 
 ## Security
 
@@ -80,7 +141,7 @@ By default the server answers only to your own computer and has no login. Any ot
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Measurements from other machines are especially welcome.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Measurements from other computers are especially welcome.
 
 ## Licence
 

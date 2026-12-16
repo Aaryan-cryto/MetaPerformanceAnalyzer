@@ -13,7 +13,7 @@ import openml
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "data/openml_cc18")
 out.mkdir(parents=True, exist_ok=True)
 manifest_path = out / "manifest.json"
-manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
 
 suite = openml.study.get_suite(99)  # OpenML-CC18
 for i, task_id in enumerate(suite.tasks, 1):
@@ -36,7 +36,9 @@ for i, task_id in enumerate(suite.tasks, 1):
         "citation": ds.citation,
         "url": f"https://www.openml.org/d/{ds.dataset_id}",
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2))  # save progress after each dataset
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )  # save progress after each dataset
     print(f"[{i}/{len(suite.tasks)}] {ds.name}: {X.shape}", flush=True)
 
 assert len(manifest) == len(suite.tasks), f"only {len(manifest)}/{len(suite.tasks)} datasets saved"

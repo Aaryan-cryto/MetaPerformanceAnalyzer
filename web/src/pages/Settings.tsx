@@ -91,13 +91,13 @@ export default function Settings() {
             <code>README.md</code>: installation and quick start
           </li>
           <li>
-            <code>PROBLEM_STATEMENT.md</code>: what the Advisor predicts, how it was validated, and its limits
+            <code>docs/problem-statement.md</code>: what the Advisor predicts, how it was validated, and its limits
           </li>
           <li>
-            <code>API_DOCUMENTATION.md</code>, <code>ARCHITECTURE.md</code>, <code>DATABASE_SCHEMA.md</code>
+            <code>docs/api.md</code>, <code>docs/architecture.md</code>, <code>docs/database.md</code>
           </li>
           <li>
-            <code>MODEL_SUPPORT_MATRIX.md</code>, <code>HARDWARE_COMPATIBILITY.md</code>: what is supported and verified
+            <code>docs/models-and-metrics.md</code>, <code>docs/platforms.md</code>: what is supported and verified
           </li>
         </ul>
       </Card>

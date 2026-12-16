@@ -1,9 +1,9 @@
-# ARCHITECTURE.md — MetaPerformanceAnalyzer
+# Architecture
 
 Status: **Approved 2026-12-01.**
 
 - Section 1 describes the original code.
-- Sections 2 onward describe the design. The engine, backend and web application are implemented, with adapters for scikit-learn, XGBoost, LightGBM and PyTorch. The Keras, Transformers and custom adapters, and the multi-user hosted mode in §2.6 (object storage, remote agent), were not built (see IMPLEMENTATION_STATUS.md).
+- Sections 2 onward describe the design. The engine, backend and web application are implemented, with adapters for scikit-learn, XGBoost, LightGBM and PyTorch. The Keras, Transformers and custom adapters, and the multi-user hosted mode in §2.6 (object storage, remote agent), were not built (see docs/history/implementation-status.md).
 - Implementation note: the job queue claims work with an atomic `UPDATE … WHERE status='queued'` on both SQLite and Postgres, rather than `SKIP LOCKED`.
 
 ---
@@ -186,7 +186,7 @@ flowchart LR
 - A device is only recorded as used if verification confirms it.
 - MPS-unsupported ops fall back by catching `NotImplementedError` at the adapter boundary and retrying on CPU. That fallback is recorded in the result. `PYTORCH_ENABLE_MPS_FALLBACK=1` is set only when the user opts in.
 
-### 2.5 Data model (summary — full schema will live in DATABASE_SCHEMA.md)
+### 2.5 Data model (summary — full schema will live in docs/database.md)
 
 ```mermaid
 erDiagram
@@ -238,7 +238,7 @@ flowchart TB
 | `evaluation/metrics.py` | `mpa/engine/evaluation/metrics/*` | Expanded into the metric registry. |
 | `meta_learning/*`, `recommendation/*` | `mpa/engine/advisor/*` | Trained on real experiment history. Model identity becomes an input. Leave-one-dataset-out validation. |
 | `difficulty/difficulty_score.py` | `mpa/engine/advisor/difficulty.py` | Kept and labelled "heuristic". Calibrated later against history. |
-| `hyperparameter/sensitivity.py` | `mpa/engine/experiments/sweep.py` | Generalised. Failures recorded as failures. |
-| `automl_comparison/automl.py` | `mpa/engine/experiments/automl_baseline.py` | Optional. Compares *measured* vs *measured* only. |
+| `hyperparameter/sensitivity.py` | `mpa/demo/sweep.py` | Generalised. Failures recorded as failures. |
+| `automl_comparison/automl.py` | `mpa/demo/automl_baseline.py` | Optional. Compares *measured* vs *measured* only. |
 | `visualization/dashboard.py` | Web charts (plus kept as a static report exporter) | — |
-| `main.py` | `mpa run-legacy-demo` CLI command | Same demo pipeline, now on the fixed modules. |
+| `main.py` | `mpa/demo`, run with `mpa demo` | Same demo pipeline, now on the fixed modules. |

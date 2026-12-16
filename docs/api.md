@@ -1,4 +1,4 @@
-# API_DOCUMENTATION.md
+# API
 
 The authoritative, always-current reference is the OpenAPI document served by the app. Start the server with `mpa serve`, then open:
 
@@ -96,7 +96,7 @@ POST /experiments/{id}/resume     continue a cancelled or failed run from its la
 | system | `GET` | `/api/v1/hardware/live` | Current CPU / memory utilisation |
 | system | `GET` | `/api/v1/metrics` | Metric registry (`task` filter) |
 | system | `GET` | `/api/v1/advisor/recommend` | Meta-learning recommendation, or `insufficient_data` |
-| system | `GET` | `/api/v1/advisor/tradeoff` | Predicted accuracy / latency / memory / training time per candidate with 90% intervals, plus a budgeted pick (`latency_budget_ms`, `memory_budget_mb`, `risk`). Uses this device's measurements; 422 `unsupported` if there are fewer than five datasets (PROBLEM_STATEMENT.md §9–10) |
+| system | `GET` | `/api/v1/advisor/tradeoff` | Predicted accuracy / latency / memory / training time per candidate with 90% intervals, plus a budgeted pick (`latency_budget_ms`, `memory_budget_mb`, `risk`). Uses this device's measurements; 422 `unsupported` if there are fewer than five datasets (docs/problem-statement.md §9–10) |
 
 ## Job event types (SSE `event:` names and `/events` `type`)
 

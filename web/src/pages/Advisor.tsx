@@ -63,7 +63,7 @@ export default function Advisor() {
       <PageHeader title="Advisor">
         Predicts accuracy, latency, memory and training time for each candidate model on your dataset, <strong>before training any of them</strong>, from
         the dataset's meta-features and measurements taken on this machine. Intervals are 90% split-conformal. Method and validation:{" "}
-        <code>PROBLEM_STATEMENT.md</code> §9–§10.
+        <code>docs/problem-statement.md</code> §9–§10.
       </PageHeader>
       <Card title="Predict trade-offs">
         <ErrorBox error={datasets.error} />

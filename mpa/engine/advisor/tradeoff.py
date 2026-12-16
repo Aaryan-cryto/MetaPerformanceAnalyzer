@@ -1,5 +1,5 @@
 """Predict quality/latency/memory/training time of candidate models for an unseen dataset, with
-split-conformal intervals, and evaluate the budgeted recommendation (PROBLEM_STATEMENT.md §2, §4).
+split-conformal intervals, and evaluate the budgeted recommendation (docs/problem-statement.md §2, §4).
 
 Usage: python -m mpa.engine.advisor.tradeoff data/meta_runs/<host>.jsonl [--out report.json] [--v1]
 """
@@ -338,7 +338,7 @@ def main() -> None:
     }
     text = json.dumps(report, indent=2)
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
     print(text)
 
 

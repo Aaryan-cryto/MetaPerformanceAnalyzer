@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import codecs
 import hashlib
+import importlib.util
 from collections.abc import Callable
 from pathlib import Path
 
@@ -22,6 +24,9 @@ _EXT_TO_FORMAT = {
     ".pq": "parquet",
     ".xlsx": "excel",
 }
+
+if importlib.util.find_spec("pyarrow") is None:  # no Windows-on-ARM build yet: do not offer Parquet there
+    _EXT_TO_FORMAT = {ext: fmt for ext, fmt in _EXT_TO_FORMAT.items() if fmt != "parquet"}
 
 # Magic-byte signatures used to reject files whose content does not match their extension.
 _MAGIC = {"parquet": b"PAR1", "excel": b"PK\x03\x04"}
@@ -102,13 +107,10 @@ def validate_content(path: Path, fmt: str) -> None:
     if b"\x00" in head:
         raise DatasetError("File appears to be binary, not text.")
     try:
-        head.decode("utf-8-sig")
+        # A character cut in half by the 4096-byte limit is fine; one cut by the end of the file is not.
+        codecs.getincrementaldecoder("utf-8")().decode(head, final=len(head) < 4096)
     except UnicodeDecodeError as exc:
-        # Could be a multi-byte char cut at the 4096 boundary; retry without the last 3 bytes.
-        try:
-            head[:-3].decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise DatasetError("File is not valid UTF-8 text.") from exc
+        raise DatasetError("File is not valid UTF-8 text.") from exc
 
 
 def load_table(path: str | Path, fmt: str | None = None) -> pd.DataFrame:

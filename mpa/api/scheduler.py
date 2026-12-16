@@ -5,7 +5,7 @@
 * Spawns ``python -m mpa.engine.jobs.worker spec.json``; parses its NDJSON event stream from stdout
   and captures stderr lines as log events.
 * Persists events, progress, results; registers trained models as new model versions.
-* Cancellation: SIGTERM (cooperative) then SIGKILL after a grace period. Timeouts likewise.
+* Cancellation: a stop signal (cooperative), then a kill after a grace period. Timeouts likewise.
 * On start-up, jobs left ``running`` by a previous server process are marked failed (orphaned).
 """
 
@@ -47,6 +47,17 @@ logger = logging.getLogger("mpa.scheduler")
 TERMINAL = frozenset({"succeeded", "failed", "cancelled"})
 CANCEL_GRACE_S = 10.0
 _MAX_STORED_LOG_LINES = 5000
+
+# Ask a worker to stop without touching the server. Windows has no SIGTERM: the closest is a Ctrl+Break sent to
+# the worker's own process group.
+STOP_SIGNAL: int
+OWN_GROUP: dict[str, Any]
+if sys.platform == "win32":
+    STOP_SIGNAL = signal.CTRL_BREAK_EVENT
+    OWN_GROUP = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+else:
+    STOP_SIGNAL = signal.SIGTERM
+    OWN_GROUP = {"start_new_session": True}
 
 
 def build_spec(session: Session, job: Job, settings: Settings) -> JobSpec:
@@ -109,6 +120,7 @@ class Scheduler:
         self.poll_interval_s = poll_interval_s
         self._running: dict[str, _RunningJob] = {}
         self._lock = threading.Lock()
+        self._result_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._home_lock: IO[str] | None = None
@@ -252,17 +264,18 @@ class Scheduler:
                 spec = build_spec(s, job, self.settings)
                 spec.output_dir.mkdir(parents=True, exist_ok=True)
                 spec_path = spec.output_dir / "spec.json"
-                spec_path.write_text(spec.model_dump_json(indent=2))
+                spec_path.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
                 job.output_dir = str(spec.output_dir)
                 s.commit()
             proc = subprocess.Popen(
                 [sys.executable, "-m", "mpa.engine.jobs.worker", str(spec_path)],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 bufsize=1,
                 cwd=str(spec.output_dir),
-                start_new_session=True,
+                **OWN_GROUP,
             )
         except Exception as exc:
             logger.exception("Failed to launch job %s", job_id)
@@ -288,8 +301,8 @@ class Scheduler:
     def _terminate(self, rj: _RunningJob) -> None:
         if rj.proc.poll() is None and rj.term_sent_at is None:
             rj.term_sent_at = time.monotonic()
-            with contextlib.suppress(ProcessLookupError):
-                rj.proc.send_signal(signal.SIGTERM)
+            with contextlib.suppress(OSError):  # already gone, or (Windows) no console: killed later
+                rj.proc.send_signal(STOP_SIGNAL)
 
     def _watchdog(self) -> None:
         now = time.monotonic()
@@ -351,9 +364,13 @@ class Scheduler:
                 self._handle_event(rj, ev["type"], ev["payload"])
             except Exception:  # one lost event must not leave the job "running" for ever
                 logger.exception("Could not store a %s event for %s", ev["type"], rj.job_id)
-        code = rj.proc.wait()
-        with self._lock:
-            self._running.pop(rj.job_id, None)
+        try:
+            self._record_exit(rj, rj.proc.wait())
+        finally:  # only now: freeing the slot first would show more jobs "running" than the limit
+            with self._lock:
+                self._running.pop(rj.job_id, None)
+
+    def _record_exit(self, rj: _RunningJob, code: int) -> None:
         with self.factory() as s:
             job = s.get(Job, rj.job_id)
             cancel_requested = bool(job and job.cancel_requested)
@@ -378,7 +395,8 @@ class Scheduler:
     def _handle_event(self, rj: _RunningJob, etype: str, payload: dict[str, Any]) -> None:
         if etype == "result":
             try:
-                self._store_result(rj.job_id, payload)
+                with self._result_lock:  # jobs of one model that end together need different version numbers
+                    self._store_result(rj.job_id, payload)
                 rj.got_result = True
             except Exception as exc:
                 logger.exception("Failed to store result for %s", rj.job_id)

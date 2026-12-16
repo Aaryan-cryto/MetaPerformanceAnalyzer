@@ -1,4 +1,4 @@
-# DATABASE_SCHEMA.md
+# Database
 
 - **ORM:** SQLAlchemy 2 (`mpa/api/db.py`).
 - **Migrations:** Alembic (`mpa/migrations/versions/`). They are applied automatically by `mpa serve`, or manually with `mpa db upgrade`.

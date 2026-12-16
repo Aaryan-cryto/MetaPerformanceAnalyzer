@@ -1,12 +1,12 @@
-# FEATURE_ROADMAP.md — MetaPerformanceAnalyzer
+# Original roadmap
 
-Status: **Approved 2026-12-01 (D1–D3).** D4 was decided on 2026-12-15; D5 is still open. This is the original plan; what was built and what was dropped is in IMPLEMENTATION_STATUS.md.
+Status: **Approved 2026-12-01 (D1–D3).** D4 was decided on 2026-12-15; D5 is still open. This is the original plan; what was built and what was dropped is in docs/history/implementation-status.md.
 
-Each item has an ID, an acceptance criterion (AC), and dependencies. An item is done only when its AC is met *and* recorded with evidence in IMPLEMENTATION_STATUS.md. Bug IDs (B1…) refer to PROJECT_AUDIT.md §14.
+Each item has an ID, an acceptance criterion (AC), and dependencies. An item is done only when its AC is met *and* recorded with evidence in docs/history/implementation-status.md. Bug IDs (B1…) refer to docs/history/project-audit.md §14.
 
 ---
 
-> **Guiding problem statement:** [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md) (adopted 2026-12-01). Work that does not serve it is deprioritised.
+> **Guiding problem statement:** [docs/problem-statement.md](../problem-statement.md) (adopted 2026-12-01). Work that does not serve it is deprioritised.
 
 ## 0. Decisions needing owner sign-off
 
@@ -75,7 +75,7 @@ Each framework is claimed as supported only after its adapter test suite passes 
 | H3 | MPS→CPU op fallback | A test with an op known to be unsupported falls back and records it |
 | H4 | Feasibility check (estimated memory vs available, configurable limits) | Oversized job rejected before load |
 | H5 | Adaptive batch size (halve on OOM, bounded retries) | Test with a forced OOM |
-| H6 | HARDWARE_COMPATIBILITY.md with a verified matrix | Every ✅ links to a CI or test log |
+| H6 | docs/platforms.md with a verified matrix | Every ✅ links to a CI or test log |
 
 ## 5. Backend (Phase 2, after E10)
 
@@ -125,7 +125,7 @@ Each framework is claimed as supported only after its adapter test suite passes 
 - Auth (hosted).
 - HTTPS and domain.
 - Monitoring (structured logs + metrics endpoint).
-- DEPLOYMENT_GUIDE.md.
+- docs/deployment.md.
 - AC: deployed URL verified with a smoke test. **Needs owner accounts and spend approval.**
 
 ## 9. Open-source preparation (Phase 7)

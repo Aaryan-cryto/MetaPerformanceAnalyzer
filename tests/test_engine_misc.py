@@ -12,17 +12,17 @@ import pandas as pd
 import pytest
 from sklearn.ensemble import RandomForestClassifier
 
+from mpa.demo.automl_baseline import compare_with_automl
+from mpa.demo.meta_store import update_meta_dataset
+from mpa.demo.recommender import Recommender
+from mpa.demo.sweep import run_sensitivity_analysis
 from mpa.engine.adapters.base import FitContext, ModelSpec
 from mpa.engine.adapters.registry import get_adapter
 from mpa.engine.advisor.advisor import Advisor, Observation
 from mpa.engine.advisor.difficulty import DifficultyScorer
 from mpa.engine.advisor.meta_features import SCALE_FREE_FEATURES, MetaFeatureExtractor
-from mpa.engine.advisor.meta_store import update_meta_dataset
-from mpa.engine.advisor.recommender import Recommender
 from mpa.engine.benchmark.runner import BenchmarkConfig, run_benchmark
 from mpa.engine.env import build_manifest, config_hash, hardware_key
-from mpa.engine.experiments.automl_baseline import compare_with_automl
-from mpa.engine.experiments.sweep import run_sensitivity_analysis
 from mpa.engine.hardware.detect import detect, live_utilisation
 from mpa.engine.hardware.guard import ResourceMonitor, check_feasibility
 from mpa.engine.types import ResourceError, Task
