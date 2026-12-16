@@ -149,6 +149,28 @@ def test_cancel_before_the_worker_is_registered(client: TestClient, ds: dict[str
         assert s.get(Job, e["jobs"][0]["id"]).cancel_requested
 
 
+def test_a_job_keeps_its_slot_until_its_end_is_recorded(
+    client: TestClient, ds: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slot used to be freed first, so for a moment more jobs than allowed were shown as running."""
+    sched = client.app.state.scheduler  # type: ignore[attr-defined]
+    real = sched._finish
+
+    def slow_finish(*args: Any) -> None:
+        time.sleep(1)
+        real(*args)
+
+    monkeypatch.setattr(sched, "_finish", slow_finish)
+    m = create_model(client, "lr", "LogisticRegression")
+    body = {"model_id": m["id"], "dataset_version_id": ds["versions"][0]["id"]}
+    jobs = [create_experiment(client, name=f"s{i}", **body)["jobs"][0]["id"] for i in range(3)]
+    seen = 0
+    while any(client.get(f"{A}/jobs/{j}").json()["status"] in ("queued", "running") for j in jobs):
+        seen = max(seen, client.get(f"{A}/jobs", params={"status": "running"}).json()["total"])
+        time.sleep(0.02)
+    assert seen == 2  # the limit in the test settings
+
+
 def test_jobs_finishing_together_get_different_model_versions(
     client: TestClient, ds: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

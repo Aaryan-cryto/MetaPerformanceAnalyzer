@@ -364,9 +364,13 @@ class Scheduler:
                 self._handle_event(rj, ev["type"], ev["payload"])
             except Exception:  # one lost event must not leave the job "running" for ever
                 logger.exception("Could not store a %s event for %s", ev["type"], rj.job_id)
-        code = rj.proc.wait()
-        with self._lock:
-            self._running.pop(rj.job_id, None)
+        try:
+            self._record_exit(rj, rj.proc.wait())
+        finally:  # only now: freeing the slot first would show more jobs "running" than the limit
+            with self._lock:
+                self._running.pop(rj.job_id, None)
+
+    def _record_exit(self, rj: _RunningJob, code: int) -> None:
         with self.factory() as s:
             job = s.get(Job, rj.job_id)
             cancel_requested = bool(job and job.cancel_requested)
