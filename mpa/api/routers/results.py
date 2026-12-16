@@ -66,6 +66,7 @@ def summarize(r: Result) -> dict[str, Any]:
         "hardware_key": r.hardware_key,
         "hardware": (r.environment or {}).get("hardware"),
         "device": (r.environment or {}).get("device"),
+        "low_power_mode": (r.environment or {}).get("low_power_mode"),
         "seed": exp.seed,
         "created_at": r.created_at.isoformat(),
     }
@@ -117,6 +118,8 @@ def compare(
             "Results were measured on different hardware; timing, latency and memory are not directly "
             "comparable."
         )
+    if len({r["low_power_mode"] for r in rows} - {None}) > 1:
+        warnings.append("Some results were measured in low power mode, which makes timing values slower.")
     if len({r["dataset_fingerprint"] for r in rows}) > 1:
         warnings.append(
             "Results use different datasets (or dataset versions); quality metrics are not directly "

@@ -9,6 +9,8 @@ Usage: python scripts/collect_meta.py [--data data/openml_cc18] [--out data/meta
 
 import argparse
 import json
+import math
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -26,6 +28,7 @@ from mpa.engine.advisor.tradeoff import (
     runs_filename,
 )
 from mpa.engine.env import build_manifest, hardware_key
+from mpa.engine.hardware.detect import low_power_mode
 from mpa.engine.jobs.events import to_jsonable
 
 PROTOCOL_VERSION = 1
@@ -44,6 +47,7 @@ MODELS = [
 ]
 FRAMEWORKS = {"XGBClassifier": "xgboost", "LGBMClassifier": "lightgbm"}  # the others are scikit-learn
 TIMEOUT_S = 900
+MAX_LATENCY_DRIFT = 0.05  # log10; the retest noise was 0.017
 MEMORY_LIMIT_MB = 8192
 
 
@@ -103,12 +107,38 @@ def run_one(path: Path, target: str, model: str, workdir: Path) -> dict:
     return {"status": "ok", "elapsed_s": elapsed, **to_row(result)}
 
 
+def check(data: Path, entries: list, recorded: list[dict]) -> bool:
+    """Measure known pairs again: may new rows be added to the old ones? (docs/problem-statement.md §11)"""
+    old = {(r["dataset_id"], r["model"]): r for r in recorded if r["status"] == "ok"}
+    diffs: dict[str, list[float]] = {t: [] for t in ("lat1_s", "lat256_row_s", "mem_bytes", "train_s")}
+    for model in ("LogisticRegression", "HistGradientBoostingClassifier"):
+        for ds_id, info in entries[:12]:
+            if (ds_id, model) not in old:
+                continue
+            with tempfile.TemporaryDirectory(prefix="mpa-collect-") as tmp:
+                new = run_one(data / info["file"], info["target"], model, Path(tmp))
+            for t, d in diffs.items():
+                d.append(math.log10(new[t] / old[ds_id, model][t]))
+    if not diffs["lat1_s"]:
+        sys.exit("Nothing to compare: there are no recorded rows for these models yet.")
+    for t, d in diffs.items():
+        size = statistics.median(map(abs, d))
+        print(f"{t:13} median change {statistics.median(d):+.3f} log10, median size {size:.3f}")
+    ok = statistics.median(map(abs, diffs["lat1_s"])) <= MAX_LATENCY_DRIFT
+    print("OK to add rows." if ok else "Latency has drifted: close other programs, plug in, and try again.")
+    return ok
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/openml_cc18")
     ap.add_argument("--out", default="data/meta_runs")
     ap.add_argument("--limit", type=int, help="only the N smallest datasets (pilot)")
+    ap.add_argument("--check", action="store_true", help="only compare this machine with the recorded rows")
     args = ap.parse_args()
+
+    if low_power_mode():
+        sys.exit("Low power mode is on: every timing would be too slow. Turn it off and start again.")
 
     data = Path(args.data)
     manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
@@ -121,12 +151,12 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     out_file = out / runs_filename(hw_key)
-    done = set()
+    recorded = []
     if out_file.exists():
-        done = {
-            (r["dataset_id"], r["model"])
-            for r in map(json.loads, out_file.read_text(encoding="utf-8").splitlines())
-        }
+        recorded = [json.loads(line) for line in out_file.read_text(encoding="utf-8").splitlines()]
+    if args.check:
+        sys.exit(0 if check(data, entries, recorded) else 1)
+    done = {(r["dataset_id"], r["model"]) for r in recorded}
 
     total = len(entries) * len(MODELS)
     i = 0

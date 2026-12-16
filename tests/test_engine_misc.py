@@ -23,6 +23,7 @@ from mpa.engine.advisor.difficulty import DifficultyScorer
 from mpa.engine.advisor.meta_features import SCALE_FREE_FEATURES, MetaFeatureExtractor
 from mpa.engine.benchmark.runner import BenchmarkConfig, run_benchmark
 from mpa.engine.env import build_manifest, config_hash, hardware_key
+from mpa.engine.hardware import detect as detect_module
 from mpa.engine.hardware.detect import detect, live_utilisation
 from mpa.engine.hardware.guard import ResourceMonitor, check_feasibility
 from mpa.engine.types import ResourceError, Task
@@ -87,6 +88,24 @@ def test_hardware_detection_matches_this_machine() -> None:
             assert acc.available
     live = live_utilisation()
     assert 0 <= live["ram_percent"] <= 100
+
+
+@pytest.mark.parametrize(
+    ("output", "expected"),
+    [
+        (" womp                 1\n powermode            1\n", True),
+        (" powermode            0\n", False),
+        (" lowpowermode         1\n", True),
+        (" sleep                1\n", None),
+        (None, None),
+    ],
+)
+def test_low_power_mode_on_macos(
+    monkeypatch: pytest.MonkeyPatch, output: str | None, expected: bool | None
+) -> None:
+    monkeypatch.setattr(detect_module, "_run", lambda cmd: output)
+    monkeypatch.setattr(detect_module.platform, "system", lambda: "Darwin")
+    assert detect_module.low_power_mode() is expected
 
 
 def test_feasibility_rejects_oversized_jobs() -> None:

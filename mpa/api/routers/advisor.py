@@ -35,6 +35,7 @@ from mpa.engine.advisor.tradeoff import (
 )
 from mpa.engine.env import build_manifest, hardware_key
 from mpa.engine.evaluation.metrics import REGISTRY
+from mpa.engine.hardware.detect import low_power_mode
 from mpa.engine.types import Task
 from mpa.settings import Settings
 
@@ -201,6 +202,7 @@ def advisor_tradeoff(
             "datasets": int(df["dataset_id"].nunique()),
             "status_counts": counts,
         },
+        "low_power_mode": low_power_mode(),
         "interval_coverage": 1 - tm.alpha,
         "risk": risk,
         "margin_lambda": lam,
@@ -266,10 +268,7 @@ def create_checks(
     models = {name: _default_model(session, name) for name in dict.fromkeys(body.models)}
     created = []
     for name, model in models.items():
-        predicted = {
-            t: {k: float(rows.loc[name, f"{t}_{k}"]) for k in ("pred", "lo", "hi")}
-            for t in TARGETS
-        }
+        predicted = {t: {k: float(rows.loc[name, f"{t}_{k}"]) for k in ("pred", "lo", "hi")} for t in TARGETS}
         e = create_experiment_and_job(
             session,
             ExperimentCreate(

@@ -2,6 +2,13 @@
 
 ## [Unreleased] — 0.2.0
 
+### New on 2026-12-16
+- **Predict on new data:** experiments of kind `predict` write a CSV file with every row, its prediction and the class probabilities (`GET /results/{id}/predictions`).
+- **Check the Advisor:** `POST /advisor/checks` stores the predictions, then trains the chosen models the way the predictor's data was measured, with nothing else running. The Advisor page shows predicted next to measured, and how often the 90% intervals held.
+- The Advisor warns in low power mode, results record it, and `scripts/collect_meta.py` refuses to measure in it.
+- `scripts/collect_meta.py` also measures XGBoost and LightGBM. The published evaluation does not include them yet (docs/problem-statement.md §11).
+- Fixed: for a moment, more jobs than the limit could be shown as running.
+
 ### Platforms and layout
 - Windows, Linux and macOS are supported on x86-64 and ARM64, and CI tests each. Libraries with no build for a system are skipped by the installer.
 - Cancelling a job on Windows stops it cleanly; it used to be killed.

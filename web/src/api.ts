@@ -101,6 +101,7 @@ export interface TradeoffCandidate {
 export interface Tradeoff {
   device: string;
   measurements: { rows: number; datasets: number; status_counts: Record<string, number> };
+  low_power_mode: boolean | null;
   interval_coverage: number;
   risk: number;
   margin_lambda: number;

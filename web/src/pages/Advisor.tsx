@@ -199,6 +199,11 @@ export default function Advisor() {
 
       {out && (
         <>
+          {out.low_power_mode && (
+            <div className="alert alert-warn">
+              This computer is in low power mode, so models will run slower than predicted here. Turn it off before you check predictions.
+            </div>
+          )}
           <Card title="Recommendation">
             {out.pick ? (
               <div className="alert alert-good pick">
