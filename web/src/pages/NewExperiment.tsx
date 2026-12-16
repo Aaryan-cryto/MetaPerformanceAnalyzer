@@ -10,6 +10,7 @@ interface HardwareProfile {
 const KIND_HELP: Record<string, string> = {
   train: "Fit a registered built-in model on the training split, then evaluate (and optionally benchmark) it.",
   evaluate: "Score an already trained or uploaded model on the test split without retraining.",
+  predict: "Use a trained or uploaded model on a dataset. You get a CSV file with every row and its prediction.",
   benchmark: "Measure inference latency, throughput and memory of a trained or uploaded model.",
 };
 
@@ -19,7 +20,7 @@ export default function NewExperiment() {
   const models = useApi<Page<Model>>("/models?limit=500");
   const datasets = useApi<Page<Dataset>>("/datasets?limit=500");
   const hw = useApi<HardwareProfile>("/hardware");
-  const [kind, setKind] = useState("train");
+  const [kind, setKind] = useState(q.get("kind") ?? "train");
   const [modelId, setModelId] = useState(q.get("model") ?? "");
   const [dvId, setDvId] = useState(q.get("dv") ?? "");
   const model = models.data?.items.find((m) => m.id === modelId);
@@ -50,7 +51,7 @@ export default function NewExperiment() {
   // Only devices the model supports AND this machine has (the API rejects anything else anyway).
   const present = new Set(["cpu", ...(hw.data?.accelerators ?? []).filter((a) => a.available).map((a) => a.kind)]);
   const devices = (caps?.devices ?? ["cpu"]).filter((d) => present.has(d));
-  const needsTarget = model && model.task !== "clustering" && dv && !dv.v.target_column;
+  const needsTarget = kind !== "predict" && model && model.task !== "clustering" && dv && !dv.v.target_column;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,10 +63,10 @@ export default function NewExperiment() {
       kind: kind as ExperimentCreate["kind"],
       model_id: modelId,
       dataset_version_id: dvId,
-      seed: Number(f.get("seed")),
+      seed: Number(f.get("seed") ?? 42),
       device: f.get("device") as ExperimentCreate["device"],
       metrics: [...chosen],
-      split: { test_size: Number(f.get("test_size")), val_size: Number(f.get("val_size") ?? 0), stratify: f.get("stratify") === "on", shuffle: true },
+      split: { test_size: Number(f.get("test_size") ?? 0.2), val_size: Number(f.get("val_size") ?? 0), stratify: f.get("stratify") === "on", shuffle: true },
       training: {
         epochs: iterative ? num("epochs") : null,
         batch_size: iterative ? num("batch_size") : null,
@@ -76,7 +77,7 @@ export default function NewExperiment() {
       } as ExperimentCreate["training"],
       cv_folds: kind === "train" && model?.task !== "clustering" ? folds : 0,
       benchmark: {
-        enabled: kind === "benchmark" || bench,
+        enabled: kind === "benchmark" || (kind !== "predict" && bench),
         repetitions: num("repetitions") ?? 30,
         warmup: 3,
         batch_sizes: String(f.get("batch_sizes") || "1")
@@ -118,6 +119,7 @@ export default function NewExperiment() {
               <select value={kind} onChange={(e) => setKind(e.target.value)}>
                 <option value="train">train</option>
                 <option value="evaluate">evaluate</option>
+                <option value="predict">predict</option>
                 <option value="benchmark">benchmark</option>
               </select>
               <span className="hint">{KIND_HELP[kind]}</span>
@@ -161,12 +163,14 @@ export default function NewExperiment() {
 
         {model && (
           <>
-            <Card title="Data split and device">
+            <Card title={kind === "predict" ? "Device" : "Data split and device"}>
               <div className="fields">
-                <label>
-                  Test fraction
-                  <input name="test_size" type="number" step="0.05" min="0.05" max="0.9" defaultValue="0.2" required />
-                </label>
+                {kind !== "predict" && (
+                  <label>
+                    Test fraction
+                    <input name="test_size" type="number" step="0.05" min="0.05" max="0.9" defaultValue="0.2" required />
+                  </label>
+                )}
                 {caps?.iterative && kind === "train" && (
                   <label>
                     Validation fraction
@@ -174,10 +178,12 @@ export default function NewExperiment() {
                     <span className="hint">Needed for early stopping on validation loss.</span>
                   </label>
                 )}
-                <label>
-                  Seed
-                  <input name="seed" type="number" min="0" defaultValue="42" required />
-                </label>
+                {kind !== "predict" && (
+                  <label>
+                    Seed
+                    <input name="seed" type="number" min="0" defaultValue="42" required />
+                  </label>
+                )}
                 {kind === "train" && model.task !== "clustering" && (
                   <label>
                     Cross-validation
@@ -207,7 +213,7 @@ export default function NewExperiment() {
                   <input name="threads" type="number" min="1" placeholder="library default" />
                 </label>
               </div>
-              {model.task === "classification" && (
+              {model.task === "classification" && kind !== "predict" && (
                 <label className="inline" style={{ marginTop: "0.5rem" }}>
                   <input name="stratify" type="checkbox" defaultChecked /> Stratify split by class
                 </label>
@@ -246,6 +252,7 @@ export default function NewExperiment() {
               </Card>
             )}
 
+            {kind !== "predict" && (
             <Card title="Metrics">
               {!metrics.data && <Loading />}
               <div className="fields">
@@ -267,7 +274,9 @@ export default function NewExperiment() {
               </div>
               <p className="hint">Only metrics that apply to a {model.task} model are offered.</p>
             </Card>
+            )}
 
+            {kind !== "predict" && (
             <Card title="Inference benchmark">
               {kind !== "benchmark" && (
                 <label className="inline">
@@ -288,6 +297,7 @@ export default function NewExperiment() {
                 </div>
               )}
             </Card>
+            )}
           </>
         )}
         <ErrorBox error={err} />

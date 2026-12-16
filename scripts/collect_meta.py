@@ -18,7 +18,13 @@ from pathlib import Path
 import pandas as pd
 
 from mpa.engine.advisor.meta_features import MetaFeatureExtractor
-from mpa.engine.advisor.tradeoff import runs_filename
+from mpa.engine.advisor.tradeoff import (
+    MEASURE_BENCHMARK,
+    MEASURE_SEED,
+    MEASURE_SPLIT,
+    measured_targets,
+    runs_filename,
+)
 from mpa.engine.env import build_manifest, hardware_key
 from mpa.engine.jobs.events import to_jsonable
 
@@ -33,32 +39,19 @@ MODELS = [
     "HistGradientBoostingClassifier",
     "MLPClassifier",
     "SVC",
+    "XGBClassifier",
+    "LGBMClassifier",
 ]
+FRAMEWORKS = {"XGBClassifier": "xgboost", "LGBMClassifier": "lightgbm"}  # the others are scikit-learn
 TIMEOUT_S = 900
 MEMORY_LIMIT_MB = 8192
-BENCH = {
-    "enabled": True,
-    "warmup": 3,
-    "repetitions": 30,
-    "batch_sizes": [1, 256],
-    "max_seconds_per_batch_size": 10,
-}
-
-
-def p50(bench: dict, batch: int) -> float | None:
-    b = next((x for x in bench.get("batches", []) if x["batch_size"] == batch), None)
-    return b["latency_s"]["p50"] / batch if b else None
 
 
 def to_row(r: dict) -> dict:
     m, bench = r["metrics"], r.get("benchmark") or {}
     return {
-        "bal_acc": m["balanced_accuracy"]["value"],
+        **measured_targets(r),
         "accuracy": m["accuracy"]["value"],
-        "lat1_s": p50(bench, 1),
-        "lat256_row_s": p50(bench, 256),
-        "mem_bytes": r["resources"]["peak_rss_delta_bytes"],
-        "train_s": r["timing"]["train_wall_s"]["value"],
         "model_size_bytes": (bench.get("model_size_bytes") or {}).get("value"),
         "n_params": (bench.get("parameter_count") or {}).get("value"),
         "split": r["data"]["split"],
@@ -74,11 +67,11 @@ def run_one(path: Path, target: str, model: str, workdir: Path) -> dict:
         "kind": "train",
         "task": "classification",
         "dataset": {"path": str(path), "target": target},
-        "model": {"framework": "sklearn", "estimator": model},
-        "split": {"test_size": 0.25, "stratify": True},
+        "model": {"framework": FRAMEWORKS.get(model, "sklearn"), "estimator": model},
+        "split": MEASURE_SPLIT,
         "metrics": ["balanced_accuracy", "accuracy"],
-        "benchmark": BENCH,
-        "seed": 0,
+        "benchmark": MEASURE_BENCHMARK,
+        "seed": MEASURE_SEED,
         "output_dir": str(workdir / "out"),
         "memory_limit_mb": MEMORY_LIMIT_MB,
     }
@@ -154,7 +147,7 @@ def main() -> None:
                 "dataset": info["name"],
                 "task_id": info["task_id"],
                 "model": model,
-                "seed": 0,
+                "seed": MEASURE_SEED,
                 "meta_features": mf,
                 "hardware_key": hw_key,
                 "hardware": env["hardware"],

@@ -417,6 +417,9 @@ class TorchAdapter(ModelAdapter):
         if next(o["net"].parameters()).device.type != handle.device.value:
             self._place(handle)
         dev = torch.device(handle.device.value)
+        missing = [c for c in o["prep"].feature_names_in_ if c not in X.columns]
+        if missing:
+            raise ConfigError(f"Model expects columns that the dataset lacks: {missing[:10]}")
         Xt = np.array(o["prep"].transform(X), dtype=np.float32)
         if Xt.shape[1] != o["n_in"]:
             raise ConfigError(f"Model expects {o['n_in']} transformed features, got {Xt.shape[1]}.")

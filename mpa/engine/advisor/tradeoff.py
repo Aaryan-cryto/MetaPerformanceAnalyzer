@@ -32,6 +32,35 @@ TARGETS: dict[str, bool] = {
 BASELINE_MODEL = "HistGradientBoostingClassifier"
 
 
+# How every model is measured. Predictions can only be checked against runs made the same way.
+MEASURE_SEED = 0
+MEASURE_SPLIT = {"test_size": 0.25, "stratify": True}
+MEASURE_BENCHMARK = {
+    "enabled": True,
+    "warmup": 3,
+    "repetitions": 30,
+    "batch_sizes": [1, 256],
+    "max_seconds_per_batch_size": 10,
+}
+
+
+def measured_targets(result: dict[str, Any]) -> dict[str, float | None]:
+    """The values in TARGETS, read from a job result."""
+
+    def p50(batch: int) -> float | None:
+        batches = (result.get("benchmark") or {}).get("batches", [])
+        b = next((x for x in batches if x["batch_size"] == batch), None)
+        return b["latency_s"]["p50"] / batch if b else None
+
+    return {
+        "bal_acc": result["metrics"]["balanced_accuracy"]["value"],
+        "lat1_s": p50(1),
+        "lat256_row_s": p50(256),
+        "mem_bytes": result["resources"]["peak_rss_delta_bytes"],
+        "train_s": result["timing"]["train_wall_s"]["value"],
+    }
+
+
 def runs_filename(hw_key: str) -> str:
     """Measurement file for one device (scripts/collect_meta.py writes it, the API reads it)."""
     return re.sub(r"[^A-Za-z0-9]+", "_", hw_key).strip("_") + ".jsonl"

@@ -99,8 +99,9 @@ def build_spec(session: Session, job: Job, settings: Settings) -> JobSpec:
 
 
 class _RunningJob:
-    def __init__(self, job_id: str, proc: subprocess.Popen[str]) -> None:
+    def __init__(self, job_id: str, proc: subprocess.Popen[str], exclusive: bool = False) -> None:
         self.job_id = job_id
+        self.exclusive = exclusive
         self.proc = proc
         self.started = time.monotonic()
         self.term_sent_at: float | None = None
@@ -241,13 +242,20 @@ class Scheduler:
                 logger.exception("Scheduler loop error")
             self._stop.wait(self.poll_interval_s)
 
+    def _may_start(self, job: Job) -> bool:
+        """An "exclusive" job is being timed, so it runs alone: it waits for others, and others wait for it."""
+        with self._lock:
+            running = list(self._running.values())
+        if any(rj.exclusive for rj in running):
+            return False
+        return not (running and job.experiment.config.get("exclusive"))
+
     def _claim_next(self) -> str | None:
         with self.factory() as s:
-            candidate = s.scalar(
-                select(Job.id).where(Job.status == "queued").order_by(Job.created_at).limit(1)
-            )
-            if candidate is None:
+            job = s.scalar(select(Job).where(Job.status == "queued").order_by(Job.created_at).limit(1))
+            if job is None or not self._may_start(job):
                 return None
+            candidate = job.id
             res = s.execute(
                 update(Job)
                 .where(Job.id == candidate, Job.status == "queued")
@@ -262,6 +270,7 @@ class Scheduler:
                 job = s.get(Job, job_id)
                 assert job is not None
                 spec = build_spec(s, job, self.settings)
+                exclusive = bool(job.experiment.config.get("exclusive"))
                 spec.output_dir.mkdir(parents=True, exist_ok=True)
                 spec_path = spec.output_dir / "spec.json"
                 spec_path.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
@@ -283,7 +292,7 @@ class Scheduler:
                 job_id, "failed", None, {"code": "launch_failed", "message": f"{type(exc).__name__}: {exc}"}
             )
             return
-        rj = _RunningJob(job_id, proc)
+        rj = _RunningJob(job_id, proc, exclusive)
         with self._lock:
             self._running[job_id] = rj
         threading.Thread(

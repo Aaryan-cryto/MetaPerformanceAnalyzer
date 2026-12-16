@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, useApi, type Dataset, type Page, type Tradeoff } from "../api";
-import { Badge, Card, ErrorBox, fmtNum, fmtSeconds, Loading, PageHeader, ScatterChart } from "../ui";
+import { api, post, useApi, type Checks, type Dataset, type Page, type Tradeoff } from "../api";
+import { Badge, Card, ErrorBox, fmtBytes, fmtNum, fmtSeconds, Loading, PageHeader, ScatterChart, StatusBadge } from "../ui";
 
 interface Recommendation {
   status: string;
@@ -24,6 +24,65 @@ const band = (b: { pred: number; lo: number; hi: number }, f: (x: number) => str
 const ms = (x: number) => fmtSeconds(x / 1000);
 const mb = (x: number) => `${fmtNum(x, 3)} MB`;
 
+const TARGETS: [string, string, (x: number) => string][] = [
+  ["bal_acc", "Balanced accuracy", (x) => fmtNum(x, 3)],
+  ["lat1_s", "Latency, batch 1", fmtSeconds],
+  ["lat256_row_s", "Per row, batch 256", fmtSeconds],
+  ["mem_bytes", "Memory", fmtBytes],
+  ["train_s", "Training time", fmtSeconds],
+];
+
+/** What was predicted before training, next to what the real run measured. */
+function CheckTable({ data }: { data: Checks }) {
+  return (
+    <Card title="Predicted and measured">
+      <p className="small muted">
+        Each prediction was stored before its model was trained. About 9 in 10 measurements should fall inside the interval; over all your checks:{" "}
+        {TARGETS.map(([t, label]) => `${label.toLowerCase()} ${data.inside_interval[t].inside} of ${data.inside_interval[t].of}`).join(" · ")}.
+      </p>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              {TARGETS.map(([t, label]) => (
+                <th key={t}>{label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.checks.map((c) => (
+              <tr key={c.experiment_id}>
+                <td>
+                  <Link to={c.result_id ? `/results/${c.result_id}` : `/jobs/${c.job_id}`}>{c.model}</Link>
+                  <div className="small muted">{c.dataset}</div>
+                  {c.status !== "succeeded" && <StatusBadge status={c.status} />}
+                </td>
+                {TARGETS.map(([t, , f]) => {
+                  const p = c.predicted[t];
+                  const m = c.measured[t];
+                  return (
+                    <td key={t}>
+                      {m === null ? (
+                        <span className="muted">—</span>
+                      ) : (
+                        <>
+                          {f(m)} <Badge tone={p.lo <= m && m <= p.hi ? "good" : "warn"}>{p.lo <= m && m <= p.hi ? "inside" : "outside"}</Badge>
+                        </>
+                      )}
+                      <div className="small muted">predicted {band(p, f)}</div>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 export default function Advisor() {
   const [q, setQ] = useSearchParams();
   const datasets = useApi<Page<Dataset>>("/datasets?limit=500");
@@ -33,6 +92,27 @@ export default function Advisor() {
   const [busy, setBusy] = useState(false);
   const [budget, setBudget] = useState<{ lat?: number; mem?: number }>({});
   const hist = useApi<Recommendation>(dv ? `/advisor/recommend?dataset_version_id=${dv}&metric=balanced_accuracy` : null);
+
+  const checks = useApi<Checks>("/advisor/checks");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [checkErr, setCheckErr] = useState<Error>();
+  const pending = checks.data?.checks.some((c) => c.status === "queued" || c.status === "running");
+  useEffect(() => {
+    if (!pending) return;
+    const id = setInterval(checks.reload, 2000);
+    return () => clearInterval(id);
+  }, [pending, checks.reload]);
+
+  async function check() {
+    setCheckErr(undefined);
+    try {
+      await post("/advisor/checks", { dataset_version_id: dv, models: chosen });
+      setChosen([]);
+      checks.reload();
+    } catch (x) {
+      setCheckErr(x as Error);
+    }
+  }
 
   const versions = (datasets.data?.items ?? []).flatMap((d) => (d.versions ?? []).filter((v) => v.target_column).map((v) => ({ d, v })));
 
@@ -49,7 +129,9 @@ export default function Advisor() {
     setBusy(true);
     setErr(undefined);
     try {
-      setOut(await api<Tradeoff>(`/advisor/tradeoff?${p}`));
+      const t = await api<Tradeoff>(`/advisor/tradeoff?${p}`);
+      setOut(t);
+      setChosen(t.candidates.filter((c) => c.fits_budget).slice(0, 3).map((c) => c.model));
     } catch (x) {
       setErr(x as Error);
       setOut(undefined);
@@ -153,6 +235,9 @@ export default function Advisor() {
               <table>
                 <thead>
                   <tr>
+                    <th>
+                      <span className="sr-only">Select</span>
+                    </th>
                     <th>Model</th>
                     <th>Balanced accuracy</th>
                     <th>Latency, batch 1</th>
@@ -165,6 +250,14 @@ export default function Advisor() {
                 <tbody>
                   {out.candidates.map((c) => (
                     <tr key={c.model} className={c.model === out.pick ? "selected" : undefined}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${c.model}`}
+                          checked={chosen.includes(c.model)}
+                          onChange={(e) => setChosen(e.target.checked ? [...chosen, c.model] : chosen.filter((m) => m !== c.model))}
+                        />
+                      </td>
                       <td>
                         {c.model} {c.pareto && <Badge tone="info">Pareto</Badge>}
                       </td>
@@ -184,6 +277,15 @@ export default function Advisor() {
                 </tbody>
               </table>
             </div>
+            <div className="row" style={{ margin: "0.75rem 0" }}>
+              <button className="primary" disabled={chosen.length === 0} onClick={check}>
+                Train {chosen.length || ""} selected and check
+              </button>
+              <span className="small muted">
+                Trains them with default settings, one at a time and with nothing else running, the way the predictor's own data was measured.
+              </span>
+            </div>
+            <ErrorBox error={checkErr} />
             <p className="small muted">All values are estimates (prediction and 90% interval); none of these models was trained on your data.</p>
             <ul className="small">
               {out.notes.map((n) => (
@@ -193,6 +295,9 @@ export default function Advisor() {
           </Card>
         </>
       )}
+
+      <ErrorBox error={checks.error} />
+      {checks.data && checks.data.checks.length > 0 && <CheckTable data={checks.data} />}
 
       {dv && (
         <Card title="From your experiment history">

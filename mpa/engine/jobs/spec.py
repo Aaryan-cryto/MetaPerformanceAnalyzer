@@ -17,6 +17,7 @@ class JobKind(StrEnum):
     TRAIN = "train"  # train -> evaluate on test split -> optional benchmark
     EVALUATE = "evaluate"  # load existing model -> evaluate -> optional benchmark
     BENCHMARK = "benchmark"  # load existing model -> benchmark only
+    PREDICT = "predict"  # load existing model -> one prediction per dataset row, as a CSV file
 
 
 class DevicePref(StrEnum):

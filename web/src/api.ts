@@ -110,6 +110,22 @@ export interface Tradeoff {
   notes: string[];
 }
 
+/** Base units: fractions, seconds and bytes. */
+export interface Check {
+  experiment_id: string;
+  job_id: string;
+  result_id: string | null;
+  status: string;
+  model: string;
+  dataset: string;
+  predicted: Record<string, { pred: number; lo: number; hi: number }>;
+  measured: Record<string, number | null>;
+}
+export interface Checks {
+  checks: Check[];
+  inside_interval: Record<string, { inside: number; of: number }>;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,

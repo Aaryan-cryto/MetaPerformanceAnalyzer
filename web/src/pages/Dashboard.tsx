@@ -25,6 +25,7 @@ interface HardwareProfile {
 }
 
 export const headline = (s: Summary) => {
+  if (s.kind === "predict") return "predictions";
   const k = ["balanced_accuracy", "accuracy", "r2", "silhouette"].find((m) => m in s.metrics) ?? Object.keys(s.metrics)[0];
   return k ? `${k} ${fmtNum(s.metrics[k])}` : "no metrics";
 };

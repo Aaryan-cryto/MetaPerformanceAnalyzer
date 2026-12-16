@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import re
 import shutil
-from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -67,7 +66,9 @@ def validate_experiment(
     task = Task(model.task)
     columns = [c["name"] for c in dv.profile.get("columns", [])]
 
-    if task != Task.CLUSTERING:
+    if body.kind == JobKind.PREDICT:
+        body.target_column = body.feature_columns = body.metrics = None  # the model decides what it reads
+    elif task != Task.CLUSTERING:
         target = body.target_column or dv.target_column
         if not target:
             raise ApiError(422, "invalid_config", f"{task.value} needs a target column.")
@@ -127,9 +128,7 @@ def validate_experiment(
         else:
             mv = model.versions[-1] if model.versions else None
         if mv is None:
-            raise ApiError(
-                422, "invalid_config", "This model has no trained or uploaded version to evaluate yet."
-            )
+            raise ApiError(422, "invalid_config", "This model has no trained or uploaded version to use yet.")
         if body.kind == JobKind.EVALUATE:
             _check_not_scoring_training_rows(body, mv, dv)
         if body.kind == JobKind.BENCHMARK and not body.benchmark.enabled:
@@ -141,7 +140,7 @@ def create_experiment_and_job(
     session: Session,
     body: ExperimentCreate,
     reproduced_from: str | None = None,
-    resume_from: Path | None = None,
+    extra_config: dict[str, Any] | None = None,
 ) -> Experiment:
     model, mv, dv = validate_experiment(session, body)
     exp = Experiment(
@@ -162,7 +161,7 @@ def create_experiment_and_job(
             "benchmark": body.benchmark.model_dump(),
             "metrics": body.metrics,
             "device": body.device.value,
-            **({"resume_from": str(resume_from)} if resume_from else {}),
+            **(extra_config or {}),
         },
     )
     session.add(exp)
@@ -247,7 +246,11 @@ def resume(
     if not found:
         raise conflict("This run saved no checkpoint. Set training.checkpoint_every to make runs resumable.")
     body = _recorded(e, "resumed")
-    return _out(create_experiment_and_job(session, body, reproduced_from=e.id, resume_from=max(found)[1]))
+    return _out(
+        create_experiment_and_job(
+            session, body, reproduced_from=e.id, extra_config={"resume_from": str(max(found)[1])}
+        )
+    )
 
 
 def _recorded(e: Experiment, suffix: str) -> ExperimentCreate:
